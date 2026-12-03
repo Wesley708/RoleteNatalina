@@ -143,6 +143,7 @@ export function detectHardwareCapabilities(): HardwareCapabilities {
       const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
       gpu = String(gl.getParameter(param) || '');
       maxTexSize = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     probe.width = 0;
     probe.height = 0;
@@ -674,6 +675,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
     useEffect(() => {
       const container = mountRef.current;
       if (!container) return;
+      setWebglError(null);
 
       const { isSoftwareGl, isMobileHardware } = detectHardwareCapabilities();
       const effectiveTier: RoletaQualityMode = isSoftwareGl ? 'medium' : qualityMode;
@@ -1429,21 +1431,9 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       });
       markSpot(stumpPlayerX, stumpPlayerZ, 2.8, 0.52, 'benches');
 
-      const elfWelcomerLeft = createElf(sharedMats, {
-        withBeard: false,
-        hatGreen: true,
-        hairTone: 'ginger',
-        eyeTone: 'sapphire',
-        coatStyle: 'classic',
-      });
       const arrivalFriendX = -10.5;
       const arrivalFriendZ = 14.65;
-      const arrivalLeftYaw = Math.atan2(arrivalFriendX - stumpPlayerX, arrivalFriendZ - stumpPlayerZ);
       const arrivalRightYaw = Math.atan2(stumpPlayerX - arrivalFriendX, stumpPlayerZ - arrivalFriendZ);
-      elfWelcomerLeft.group.position.set(stumpPlayerX, stumpPlayerY + 0.68, stumpPlayerZ);
-      elfWelcomerLeft.group.rotation.y = arrivalLeftYaw;
-      dioramaGroup.add(elfWelcomerLeft.group);
-      registerElf(elfWelcomerLeft, stumpPlayerY + 0.68, arrivalLeftYaw, 0.2, 'stump', 'converseA', 0.4);
 
       const arrivalFriendY = groundHeightAt(arrivalFriendX, arrivalFriendZ);
       const elfArrivalFriend = createElf(sharedMats, {
@@ -1462,7 +1452,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
         arrivalRightYaw,
         1.3,
         'ground',
-        'converseB',
+        undefined,
         0.4,
         [
           [arrivalFriendX, arrivalFriendZ],
@@ -1704,7 +1694,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       telescope.setAimAngles(teleBaseYaw + teleRelYaw, teleBasePitch + teleRelPitch);
 
       // === ZONE 2: HERO ROLETA PLAZA (BREATHABLE FRAMING) ===
-      // 4. Right Wheel Flank: Ceremonial Brass Drum + Rhythm Elf
+      // 4. Right Wheel Flank: Ceremonial Brass Drum
       const drumX = 4.7;
       const drumZ = 2.7;
       const drumY = groundHeightAt(drumX, drumZ);
@@ -1712,18 +1702,6 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       drum.position.set(drumX, drumY, drumZ);
       dioramaGroup.add(drum);
       markSpot(drumX, drumZ, 2.4, 0.48, 'drum');
-
-      const elfDrum = createElf(sharedMats, {
-        withBeard: false,
-        hatGreen: true,
-        hairTone: 'blonde',
-        eyeTone: 'sapphire',
-        coatStyle: 'classic',
-      });
-      elfDrum.group.position.set(drumX, drumY + 0.62, drumZ);
-      elfDrum.group.rotation.y = -0.34;
-      dioramaGroup.add(elfDrum.group);
-      registerElf(elfDrum, drumY + 0.62, -0.34, 2.5, 'drum');
 
       instancedGiftSpecs.push({
         pos: [5.15, groundHeightAt(5.15, 3.1), 3.1],
@@ -2405,25 +2383,12 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       snowmanGroupToActor.set(snowmanNW, nwSnowActor);
       markSpot(snowmanNWX, snowmanNWZ, 2.7, 0.52, 'snowmen');
 
-      // NE Forest Nook: Woodland Stump, Cheerful Elf, Gifts & Chalet Promenade Bench
+      // NE Forest Nook: Woodland Stump, Gifts & Chalet Promenade Bench
       const stumpNEX = 10.6;
       const stumpNEZ = -16.8;
       const stumpNEY = groundHeightAt(stumpNEX, stumpNEZ);
       instancedStumpSpecs.push({ pos: [stumpNEX, stumpNEY, stumpNEZ], ry: -0.55 });
       markSpot(stumpNEX, stumpNEZ, 3.0, 0.52, 'benches');
-
-      const elfWoodland = createElf(sharedMats, {
-        withBeard: false,
-        hatGreen: false,
-        hairTone: 'ginger',
-        eyeTone: 'emerald',
-        coatStyle: 'classic',
-        wavePose: true,
-      });
-      elfWoodland.group.position.set(stumpNEX, stumpNEY + 0.68, stumpNEZ);
-      elfWoodland.group.rotation.y = -0.42;
-      dioramaGroup.add(elfWoodland.group);
-      registerElf(elfWoodland, stumpNEY + 0.68, -0.42, 3.1, 'stump');
 
       instancedGiftSpecs.push({
         pos: [11.4, groundHeightAt(11.4, -16.3), -16.3],
@@ -7420,7 +7385,7 @@ uniform float uWhipZ;${extraVertAttr}`
               }
               continue;
             }
-            const runElfSocial = !isMobileHardware || frameCount % 4 === 0;
+            const runElfSocial = frameCount % 4 === 0;
             if (
               !runElfSocial ||
               !actor.wanderWaypoints ||
@@ -7479,7 +7444,7 @@ uniform float uWhipZ;${extraVertAttr}`
 
         const trackPlayerPetProximity =
           firstPerson.isActive() && !firstPerson.isMounted() && !uiBlockedRef.current;
-        if (trackPlayerPetProximity) {
+        if (!isOutsideResting) {
           camera.getWorldPosition(_petCamLocal);
           dioramaGroup.worldToLocal(_petCamLocal);
         }
@@ -7492,8 +7457,25 @@ uniform float uWhipZ;${extraVertAttr}`
             const isHeroSpinner =
               actor.kind === 'elf' && actor.elfRole === 'spinner';
             if (!isHeroSpinner) {
-              actorStride = isMobileHardware ? 4 : 2;
+              actorStride = isMobileHardware ? 4 : actor.kind === 'elf' ? 3 : 2;
               if ((i + frameCount) % actorStride !== 0) {
+                continue;
+              }
+            }
+          } else if (actor.kind === 'elf') {
+            const isElfUrgent =
+              isCheering ||
+              (actor.elfRole === 'spinner' && spinPhase === 'windup') ||
+              (actor.elfHitTimer ?? 0) > 0 ||
+              (actor.elfThrowTimer ?? 0) > 0;
+            if (!isElfUrgent) {
+              const dSq = actor.group.position.distanceToSquared(_petCamLocal);
+              if (dSq > 25.0 * 25.0) {
+                actorStride = 3;
+              } else if (dSq > 15.0 * 15.0) {
+                actorStride = 2;
+              }
+              if (actorStride > 1 && (i + frameCount) % actorStride !== 0) {
                 continue;
               }
             }
@@ -12860,6 +12842,7 @@ uniform float uWhipZ;${extraVertAttr}`
         });
         envTarget?.dispose();
         renderer.dispose();
+        renderer.forceContextLoss();
         if (renderer.domElement.parentNode === container) {
           container.removeChild(renderer.domElement);
         }
