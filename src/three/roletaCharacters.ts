@@ -1648,7 +1648,7 @@ export function createElf(
         uv.setXY(i, (atlasCol + localU) / 3, localV);
       }
       uv.needsUpdate = true;
-      const eyeSocketMatrix = composeElfMatrix(side * 0.076, 0.026, 0.186, 0, side * 0.17, 0, 1.04, 1.14, 0.50);
+      const eyeSocketMatrix = composeElfMatrix(side * 0.076, 0.026, 0.178, 0, side * 0.17, 0, 1.06, 0.98, 0.74);
       parts.push({ geo: dome, matrix: eyeSocketMatrix, disposeSrc: true });
     }
     const prepared = parts.map((p) => {
@@ -1662,29 +1662,51 @@ export function createElf(
   });
   headGroup.add(createStaticElfMesh(eyesGeo, cache.eyeAtlasMat, false));
 
-  // Flush Articulated Upper Eyelids (FrontSide, matching eye dome curvature cleanly with zero protruding shelf!)
-  const eyelidGeo = getOrBuildGeo('v3_head_eyelid', () =>
-    mergeElfPartsWithVertexColors([
+  // Solid Double-Walled Upper Eyelids (concentric with eye dome so they never clip behind sclera or go transparent from below)
+  const eyelidGeo = getOrBuildGeo('v4_head_eyelid', () => {
+    const innerLid = new THREE.SphereGeometry(0.0456, 12, 8, 0, Math.PI, 0, Math.PI * 0.50);
+    const innerIndex = innerLid.getIndex();
+    if (innerIndex) {
+      const arr = innerIndex.array as Uint16Array | Uint32Array;
+      for (let i = 0; i < arr.length; i += 3) {
+        const tmp = arr[i + 1];
+        arr[i + 1] = arr[i + 2];
+        arr[i + 2] = tmp;
+      }
+      innerIndex.needsUpdate = true;
+    }
+    innerLid.computeVertexNormals();
+
+    return mergeElfPartsWithVertexColors([
       {
-        geo: new THREE.SphereGeometry(0.0462, 12, 8, 0, Math.PI, 0, Math.PI * 0.48),
-        matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.05, 1.15, 0.52),
-        color: 0xe6ae8c,
+        geo: new THREE.SphereGeometry(0.0486, 12, 8, 0, Math.PI, 0, Math.PI * 0.50),
+        matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.11, 1.10, 1.04),
+        color: 0xeeb896,
+        disposeSrc: true,
+        tintFn: (_x, _y, _z, _nx, ny, _nz, c) => {
+          if (ny < 0.15) c.multiplyScalar(0.92);
+        },
+      },
+      {
+        geo: innerLid,
+        matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.09, 1.05, 0.99),
+        color: 0xd19474,
         disposeSrc: true,
       },
       {
-        geo: new THREE.TorusGeometry(0.0458, 0.0028, 5, 12, Math.PI),
-        matrix: composeElfMatrix(0, 0, 0, Math.PI / 2, 0, 0, 1.05, 1.0, 0.52),
+        geo: new THREE.TorusGeometry(0.0472, 0.0036, 6, 14, Math.PI),
+        matrix: composeElfMatrix(0, 0, 0, Math.PI / 2, 0, 0, 1.10, 1.0, 1.02),
         color: 0x3a241b,
         disposeSrc: true,
       },
-    ])
-  );
+    ]);
+  });
 
   let leftEyelid!: THREE.Group;
   let rightEyelid!: THREE.Group;
   for (const side of [-1, 1] as const) {
     const eyeSocket = new THREE.Group();
-    eyeSocket.position.set(side * 0.076, 0.026, 0.186);
+    eyeSocket.position.set(side * 0.076, 0.026, 0.178);
     eyeSocket.rotation.y = side * 0.17;
     eyeSocket.matrixAutoUpdate = false;
     eyeSocket.updateMatrix();
@@ -1692,7 +1714,7 @@ export function createElf(
 
     const eyelidPivot = new THREE.Group();
     eyelidPivot.position.set(0, 0.001, 0);
-    eyelidPivot.rotation.x = -0.62;
+    eyelidPivot.rotation.x = -0.48;
     eyeSocket.add(eyelidPivot);
     eyelidPivot.add(createStaticElfMesh(eyelidGeo, cache.clothVertexMat, false));
 

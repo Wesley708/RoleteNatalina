@@ -218,162 +218,220 @@ export interface ElfTipBubbleInfo {
   elfRole?: string;
 }
 
-export const ELF_GAMEPLAY_TIPS: Array<{ icon: string; title: string; text: string }> = [
+export type TipBubbleSpeaker = 'elf' | 'owl' | 'snowman';
+export type TipBubbleIcon =
+  | VillagePickupItem
+  | 'heart'
+  | 'star'
+  | 'moon'
+  | 'snowflake'
+  | 'note';
+
+export interface CharacterDialogueEntry {
+  icon: string;
+  bubbleIcon: TipBubbleIcon;
+  title: string;
+  text: string;
+}
+
+export const ELF_GAMEPLAY_TIPS: CharacterDialogueEntry[] = [
   {
     icon: '💡',
-    title: 'Aurora Boreal & Chacoalhar',
-    text: 'Aperte a tecla F (ou o ícone do globo no topo) para chacoalhar o globo de neve! A aurora boreal vai dançar com cores vibrantes e flocos mágicos!',
+    bubbleIcon: 'star',
+    title: 'Aurora na Ponta dos Dedos',
+    text: 'Aperte F (ou toque no globo lá em cima) para chacoalhar a vila! A aurora boreal dança e a neve ganha brilho mágico.',
   },
   {
-    icon: '⛄',
-    title: 'Piadas & Curiosidades na Vila',
-    text: 'Sabia que os bonecos de neve contam piadas natalinas e as corujas nos telhados contam curiosidades? Mire neles e aperte o Botão Direito!',
-  },
-  {
-    icon: '🧺',
-    title: 'Alimentos e Presentes pela Vila',
-    text: 'Explore a vila para pegar um item por vez: cenoura no cocho, maçã na oficina, peixe no lago congelado, biscoito na padaria, bengala na confeitaria e presente no trenó! Entregue com o Botão Direito!',
+    icon: '🍪',
+    bubbleIcon: 'cookie',
+    title: 'Mimos pela Vila',
+    text: 'Pegue cenoura, maçã, peixe, biscoito, bengala ou presente pela vila e entregue aos moradores — nós duendes amamos doces!',
   },
   {
     icon: '🦌',
-    title: 'Super Velocidade ao Cavalgar',
-    text: 'Dê cenoura, maçã ou bengala doce para uma mesma rena 3 vezes até confiança máxima (3/3). Ao montá-la, segure Shift para galopar com super velocidade!',
+    bubbleIcon: 'candycane',
+    title: 'Galope Turbinado das Renas',
+    text: 'Mime a mesma rena 3 vezes com cenoura, maçã ou bengala! Com confiança máxima, monte nela e segure Shift para voar na neve.',
+  },
+  {
+    icon: '🥕',
+    bubbleIcon: 'carrot',
+    title: 'Saltos sobre a Neve',
+    text: 'Enquanto cavalga uma rena, aperte Espaço (ou o botão de pulo) para dar saltos altos sobre os bancos e montes de neve!',
   },
   {
     icon: '🐰',
-    title: 'Coelhos, Raposas & Corujas',
-    text: 'Coelhos amam cenoura e maçã; raposas adoram peixe, biscoito e maçã; corujas amam peixe e maçã! Com a mão livre, o Botão Direito faz carinho nos bichinhos!',
+    bubbleIcon: 'heart',
+    title: 'Carinho nos Bichinhos',
+    text: 'Com as mãos livres, faça carinho nos coelhos e raposas! E lembre: coelhos adoram cenoura, raposas preferem peixe e corujas amam maçã e peixe.',
   },
   {
     icon: '❄️',
+    bubbleIcon: 'snowflake',
     title: 'Guerra de Neve Amigável',
-    text: 'Clique com o Botão Esquerdo para jogar bolas de neve! Alguns de nós duendes adoramos brincar e podemos arremessar de volta em você!',
+    text: 'Jogue bolas de neve na gente para começar uma brincadeira! Mas fique esperto: alguns duendes devolvem a mira na hora!',
   },
   {
     icon: '🎯',
-    title: 'Alvos Secretos na Vila',
-    text: 'Experimente acertar bolas de neve nas placas de madeira de sinalização ou no sino dourado da roleta para ouvi-los ressoar na neve!',
+    bubbleIcon: 'note',
+    title: 'Sino Dourado & Placas Secretas',
+    text: 'Quer testar a pontaria? Acerte uma bola de neve no sino dourado da roleta ou nas placas de madeira para ouvir um som especial!',
   },
   {
     icon: '🦉',
-    title: 'Corujas Contam Curiosidades',
-    text: 'Olhe nos telhados das cabanas e nos postes! As corujas-das-neves contam curiosidades incríveis de Natal quando você interage com o Botão Direito!',
+    bubbleIcon: 'moon',
+    title: 'Vozes dos Telhados & Praças',
+    text: 'Converse com as corujas nos telhados para ouvir curiosidades do Natal, e com os bonecos de neve para rir de piadas geladas!',
   },
   {
-    icon: '⛄',
-    title: 'Bonecos Contam Piadas',
-    text: 'Converse com os bonecos de neve espalhados pela praça e pelas cabanas! Mire neles e use o Botão Direito para ouvir piadas de Natal!',
-  },
-  {
-    icon: '🎪',
-    title: 'Visão Panorâmica 360°',
-    text: 'Aperte a tecla Q para alternar entre caminhar na vila e voar ao redor do domo de vidro, admirando as constelações e a roleta gigante!',
-  },
-  {
-    icon: '🎁',
-    title: 'Roleta de Prêmios Natalinos',
-    text: 'Gire a roleta pelo menu ou pelo botão dourado no centro da praça para sortear prêmios! No botão C você pode editar as fatias da roleta.',
-  },
-  {
-    icon: '⭐',
-    title: 'Saltos com a Rena',
-    text: 'Enquanto estiver cavalgando uma rena, aperte a Barra de Espaço para fazê-la dar um grande salto sobre os bancos e a neve!',
-  },
-  {
-    icon: '🧣',
-    title: 'Exploração & Lareira',
-    text: 'Siga a estrada de tijolos e pedras até a fogueira central para ver duendes assando guloseimas e contando histórias de Natal!',
+    icon: '🔥',
+    bubbleIcon: 'apple',
+    title: 'Fogueira & Descanso na Praça',
+    text: 'Sente-se nos bancos da praça ou aqueça as mãos na fogueira central! A gente adora se reunir ali para assar guloseimas.',
   },
   {
     icon: '🔭',
-    title: 'Telescópio & Pequeno Príncipe',
-    text: 'Visite o telescópio de latão na colina sudoeste e aperte o Botão Direito! Você pode girar um pouquinho a luneta e espiar o planetinha do Pequeno Príncipe e a Rosa conversando!',
+    bubbleIcon: 'star',
+    title: 'O Pequeno Príncipe no Céu',
+    text: 'Espie pela luneta de latão na colina sudoeste! Mova devagar o telescópio para acompanhar o Pequeno Príncipe e a Rosa conversando.',
+  },
+  {
+    icon: '🎪',
+    bubbleIcon: 'moon',
+    title: 'Passeio Fora do Globo',
+    text: 'Aperte Q a qualquer momento para voar pelo lado de fora do domo de vidro e admirar as constelações ao redor da roleta!',
+  },
+  {
+    icon: '🎁',
+    bubbleIcon: 'gift',
+    title: 'Roleta de Prêmios',
+    text: 'Gire a roleta no botão dourado da praça ou pelo menu! Na engrenagem (C), você ainda pode editar todas as fatias e prêmios.',
   },
 ];
 
-export const OWL_CHRISTMAS_TRIVIA: Array<{ icon: string; title: string; text: string }> = [
+export const OWL_CHRISTMAS_TRIVIA: CharacterDialogueEntry[] = [
   {
     icon: '🦉',
-    title: 'Pinheiros de Natal',
-    text: 'Você sabia? As primeiras árvores de Natal decoradas surgiram na Alemanha no século XVI, enfeitadas com maçãs, nozes e velas!',
+    bubbleIcon: 'star',
+    title: 'Árvores de Luzes Antigas',
+    text: 'Uhuu! As primeiras árvores de Natal decoradas surgiram na Alemanha no século XVI, enfeitadas com maçãs vermelhas, nozes e velinhas.',
   },
   {
     icon: '🦉',
+    bubbleIcon: 'note',
     title: 'Jingle Bells no Espaço',
-    text: 'Curiosidade cósmica: em 1965, "Jingle Bells" foi a primeira música tocada no espaço sideral pelos astronautas da missão Gemini 6!',
+    text: 'Em 1965, astronautas da missão Gemini 6 tocaram "Jingle Bells" com gaita e guizos em órbita — foi a primeira música natalina fora da Terra!',
   },
   {
     icon: '🦉',
-    title: 'Código Postal do Noel',
-    text: 'No Canadá, milhões de cartinhas chegam todo ano ao código postal oficial do Papai Noel: H0H 0H0! Os correios respondem todas!',
+    bubbleIcon: 'gift',
+    title: 'O CEP Secreto do Noel',
+    text: 'No Canadá existe um código postal oficial só para o Papai Noel: H0H 0H0! Voluntários respondem milhões de cartinhas do mundo todo.',
   },
   {
     icon: '🦉',
-    title: 'Coruja-das-Neves',
-    text: 'Nós corujas árticas temos penas até nos dedos dos pés para nos aquecer e podemos girar a cabeça até 270 graus sem mover o corpo!',
+    bubbleIcon: 'moon',
+    title: 'Segredo das Corujas-das-Neves',
+    text: 'Nós temos penas fofinhas até nos dedos para caminhar no gelo sem sentir frio — e podemos girar a cabeça até 270 graus!',
   },
   {
     icon: '🦉',
-    title: 'A Maior Árvore Flutuante',
-    text: 'Sabia que a maior árvore de Natal flutuante do mundo já registrada foi montada no Brasil, na Lagoa Rodrigo de Freitas, no Rio?',
+    bubbleIcon: 'star',
+    title: 'Gigante Flutuante do Brasil',
+    text: 'Sabia que o Brasil já entrou para os recordes com a maior árvore de Natal flutuante do mundo, iluminando a Lagoa no Rio de Janeiro?',
   },
   {
     icon: '🦉',
-    title: 'Meias na Lareira',
-    text: 'A tradição de pendurar meias na lareira vem da lenda de São Nicolau, que deixou moedas de ouro caindo direto dentro delas à noite!',
+    bubbleIcon: 'gift',
+    title: 'Meias Perto da Lareira',
+    text: 'Pendurar meias na lareira vem da lenda de São Nicolau, que deixou moedas de ouro caírem direto dentro delas pela chaminé durante a noite.',
   },
   {
     icon: '🦉',
-    title: 'Cartões de Natal',
-    text: 'O primeiro cartão de Natal impresso da história foi criado em Londres, em 1843, por Sir Henry Cole — e hoje existem bilhões pelo mundo!',
+    bubbleIcon: 'heart',
+    title: 'O Primeiro Cartão de Natal',
+    text: 'O primeiro cartão de Natal impresso nasceu em Londres, em 1843, criado por Sir Henry Cole — e desde então já levou bilhões de abraços!',
   },
   {
     icon: '🦉',
-    title: 'As Renas e o Nariz Vermelho',
-    text: 'O famoso Rudolph, a rena do nariz vermelho, nasceu em 1939 em um livrinho ilustrado criado por Robert L. May para alegrar crianças!',
+    bubbleIcon: 'star',
+    title: 'A História de Rudolph',
+    text: 'Rudolph, a rena do nariz vermelho, nasceu em 1939 num livrinho ilustrado de Robert L. May para arrancar sorrisos nas noites frias.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'apple',
+    title: 'Guirlandas de Boas-Vindas',
+    text: 'Na antiguidade, ramos verdes em círculo simbolizavam vida eterna no inverno rigoroso — por isso penduramos guirlandas nas portas!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'snowflake',
+    title: 'O Silêncio Mágico da Neve',
+    text: 'Quando neva muito, a vila parece em paz absoluta porque os flocos fofos criam milhões de almofadinhas de ar que absorvem o som.',
   },
 ];
 
-export const SNOWMAN_CHRISTMAS_JOKES: Array<{ icon: string; title: string; text: string }> = [
+export const SNOWMAN_CHRISTMAS_JOKES: CharacterDialogueEntry[] = [
   {
     icon: '⛄',
-    title: 'Piada Gelada #1',
-    text: 'Por que o boneco de neve sempre olha a previsão do tempo? Porque ele morre de medo de virar piscina antes da ceia de Natal!',
+    bubbleIcon: 'snowflake',
+    title: 'Previsão do Tempo',
+    text: 'Por que eu confiro a previsão do tempo todo santo dia? Porque o meu maior pesadelo é acordar e descobrir que virei piscina!',
   },
   {
     icon: '⛄',
-    title: 'Piada Gelada #2',
-    text: 'Qual é o único prato que o boneco de neve recusa na ceia de Natal? Não é o arroz com passas — é sopa bem quentinha!',
+    bubbleIcon: 'carrot',
+    title: 'Cardápio Proibido',
+    text: 'Na ceia de Natal eu encaro quase tudo, menos sopa bem quentinha... Se eu tomar uma colherada, viro caldo de cenoura na hora!',
   },
   {
     icon: '⛄',
-    title: 'Piada Gelada #3',
-    text: 'O que um boneco de neve falou pro outro depois de uma briga? "Para de me dar um gelo, eu já tô congelado o suficiente!"',
+    bubbleIcon: 'snowflake',
+    title: 'Discussão Congelada',
+    text: 'Sabe o que um boneco de neve falou pro outro depois de uma briga? "Ei, para de me dar um gelo, eu já tô congelado faz tempo!"',
   },
   {
     icon: '⛄',
-    title: 'Piada Gelada #4',
-    text: 'Por que o boneco de neve entrou no congelador na véspera de Natal? Pra tirar um cochilo sem derreter antes de abrir os presentes!',
+    bubbleIcon: 'gift',
+    title: 'Cochilo Estratégico',
+    text: 'Na véspera de Natal, eu sempre tiro uma soneca dentro do freezer — é o único jeito de não derreter de ansiedade pelos presentes!',
   },
   {
     icon: '⛄',
-    title: 'Piada Gelada #5',
-    text: 'Qual é o super-herói favorito dos bonecos de neve? O Homem-Gelo, porque o Tocha Humana ninguém convida para a ceia!',
+    bubbleIcon: 'star',
+    title: 'Herói Favorito da Praça',
+    text: 'Qual é o super-herói favorito aqui da vila? O Homem-Gelo! Porque o Tocha Humana ninguém tem coragem de convidar pra ceia!',
   },
   {
     icon: '⛄',
-    title: 'Piada Gelada #6',
-    text: 'O que o boneco de neve gritou quando viu o coelhinho perto dele? "Ei! Tira o olho do meu nariz de cenoura!"',
+    bubbleIcon: 'carrot',
+    title: 'Olho no Meu Nariz!',
+    text: 'Outro dia vi um coelhinho me encarando todo fofo e já avisei: "Pode ir tirando o olho, amigo, esse nariz de cenoura já tem dono!"',
   },
   {
     icon: '⛄',
-    title: 'Piada Gelada #7',
-    text: 'Por que a rena do nariz vermelho nunca se perde na nevasca? Porque ela já vem de fábrica com farol de neblina ligado!',
+    bubbleIcon: 'star',
+    title: 'Farol de Neblina',
+    text: 'Por que a rena do nariz vermelho nunca se perde na nevasca? Porque ela já saiu de fábrica com farol de neblina ligado!',
   },
   {
     icon: '⛄',
-    title: 'Piada Gelada #8',
-    text: 'O que o Papai Noel faz quando a chaminé está entupida de neve? Ele toca a campainha e entrega o presente pelo Noel-ex!',
+    bubbleIcon: 'gift',
+    title: 'Chaminé Entupida',
+    text: 'O que o Papai Noel faz quando a chaminé entope de neve? Ele aperta a campainha e entrega tudo pelo serviço expresso Noel-Ex!',
+  },
+  {
+    icon: '⛄',
+    bubbleIcon: 'cookie',
+    title: 'Dieta no Polo Norte',
+    text: 'Tentei começar uma dieta aqui na praça, mas não deu certo: qualquer sobremesa de Natal já sai naturalmente em ponto de sorvete!',
+  },
+  {
+    icon: '⛄',
+    bubbleIcon: 'snowflake',
+    title: 'Academia de Inverno',
+    text: 'Como os bonecos de neve mantêm a forma? Fazendo levantamento de flocos e bastante alongamento para não perder a barriga redonda!',
   },
 ];
 
@@ -4420,12 +4478,16 @@ uniform float uWhipZ;${extraVertAttr}`
         (petHeartGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
       };
 
-      // 3D Procedural Flat Speech Bubble (Billboarded Mesh in 3D scene)
+      // 3D Procedural Storybook Speech Bubble (Billboarded Mesh in 3D scene)
       const tipCanvas = document.createElement('canvas');
-      tipCanvas.width = 512;
-      tipCanvas.height = 256;
+      tipCanvas.width = 1024;
+      tipCanvas.height = 560;
       const tipTexture = new THREE.CanvasTexture(tipCanvas);
       tipTexture.colorSpace = THREE.SRGBColorSpace;
+      tipTexture.generateMipmaps = true;
+      tipTexture.minFilter = THREE.LinearMipmapLinearFilter;
+      tipTexture.magFilter = THREE.LinearFilter;
+      tipTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       extraTextures.push(tipTexture);
 
       const drawBubbleMiniItem = (
@@ -4609,59 +4671,234 @@ uniform float uWhipZ;${extraVertAttr}`
         ctx.restore();
       };
 
-      const renderTipCanvas = (
-        icons: Array<VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note'>
-      ) => {
+      const renderTipCanvas = (opts: {
+        speaker: TipBubbleSpeaker;
+        title: string;
+        text: string;
+        iconItem: TipBubbleIcon;
+        pageLabel?: string;
+      }) => {
         const ctx = tipCanvas.getContext('2d');
         if (!ctx) return;
-        ctx.clearRect(0, 0, 512, 256);
+        const W = tipCanvas.width;
+        const H = tipCanvas.height;
+        ctx.clearRect(0, 0, W, H);
 
-        // Compact Comic Speech Bubble Background & Tail
+        const palette =
+          opts.speaker === 'owl'
+            ? {
+                top: '#f8fbff',
+                bottom: '#e0f2fe',
+                accent: '#1d4ed8',
+                medallionBg: '#dbeafe',
+                speakerLabel: 'CORUJA SÁBIA',
+              }
+            : opts.speaker === 'snowman'
+              ? {
+                  top: '#f5feff',
+                  bottom: '#cffafe',
+                  accent: '#0284c7',
+                  medallionBg: '#e0f2fe',
+                  speakerLabel: 'BONECO DE NEVE',
+                }
+              : {
+                  top: '#fffdf4',
+                  bottom: '#fef3c7',
+                  accent: '#15803d',
+                  medallionBg: '#fef08a',
+                  speakerLabel: 'DUENDE DA VILA',
+                };
+
+        const bx = 26;
+        const by = 18;
+        const bw = W - 52;
+        const bh = H - 116;
+        const br = 44;
+        const tailBaseX = W * 0.5;
+        const tailTipY = by + bh + 74;
+
+        const traceBubblePath = () => {
+          ctx.beginPath();
+          ctx.moveTo(bx + br, by);
+          ctx.lineTo(bx + bw - br, by);
+          ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
+          ctx.lineTo(bx + bw, by + bh - br);
+          ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
+          ctx.lineTo(tailBaseX + 32, by + bh);
+          ctx.quadraticCurveTo(tailBaseX + 20, by + bh + 38, tailBaseX, tailTipY);
+          ctx.quadraticCurveTo(tailBaseX - 20, by + bh + 38, tailBaseX - 32, by + bh);
+          ctx.lineTo(bx + br, by + bh);
+          ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
+          ctx.lineTo(bx, by + br);
+          ctx.quadraticCurveTo(bx, by, bx + br, by);
+          ctx.closePath();
+        };
+
+        // Soft outer shadow + warm storybook gradient fill
         ctx.save();
-        ctx.beginPath();
-        const bx = 66, by = 30, bw = 380, bh = 152, br = 38;
-        ctx.moveTo(bx + br, by);
-        ctx.lineTo(bx + bw - br, by);
-        ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
-        ctx.lineTo(bx + bw, by + bh - br);
-        ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
-        ctx.lineTo(276, by + bh);
-        ctx.lineTo(256, by + bh + 44);
-        ctx.lineTo(236, by + bh);
-        ctx.lineTo(bx + br, by + bh);
-        ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
-        ctx.lineTo(bx, by + br);
-        ctx.quadraticCurveTo(bx, by, bx + br, by);
-        ctx.closePath();
-
-        ctx.fillStyle = '#fffbeb';
+        ctx.shadowColor = 'rgba(2, 6, 23, 0.52)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 8;
+        traceBubblePath();
+        const grad = ctx.createLinearGradient(0, by, 0, by + bh);
+        grad.addColorStop(0, palette.top);
+        grad.addColorStop(0.65, palette.top);
+        grad.addColorStop(1, palette.bottom);
+        ctx.fillStyle = grad;
         ctx.fill();
+        ctx.restore();
 
-        ctx.lineWidth = 7;
+        // Crisp ink outer contour + colored accent border
+        ctx.save();
+        traceBubblePath();
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 11;
         ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = palette.accent;
         ctx.stroke();
         ctx.restore();
 
-        // Pure vector pictograms centered horizontally inside the bubble
-        const count = icons.length;
-        const step = count <= 2 ? 120 : 94;
-        const startX = 256 - ((count - 1) * step) / 2;
-        for (let i = 0; i < count; i++) {
-          const cx = startX + i * step;
-          const cy = 106;
-          ctx.beginPath();
-          ctx.arc(cx, cy, 40, 0, Math.PI * 2);
-          ctx.fillStyle = '#fef3c7';
-          ctx.fill();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#f59e0b';
-          ctx.stroke();
-          drawBubbleMiniItem(ctx, icons[i], cx, cy, 29);
+        // Inner satin gloss highlight
+        ctx.save();
+        const inPad = 12;
+        const ibx = bx + inPad;
+        const iby = by + inPad;
+        const ibw = bw - inPad * 2;
+        const ibh = bh - inPad * 2;
+        const ibr = br - 10;
+        ctx.beginPath();
+        ctx.moveTo(ibx + ibr, iby);
+        ctx.lineTo(ibx + ibw - ibr, iby);
+        ctx.quadraticCurveTo(ibx + ibw, iby, ibx + ibw, iby + ibr);
+        ctx.lineTo(ibx + ibw, iby + ibh - ibr);
+        ctx.quadraticCurveTo(ibx + ibw, iby + ibh, ibx + ibw - ibr, iby + ibh);
+        ctx.lineTo(ibx + ibr, iby + ibh);
+        ctx.quadraticCurveTo(ibx, iby + ibh, ibx, iby + ibh - ibr);
+        ctx.lineTo(ibx, iby + ibr);
+        ctx.quadraticCurveTo(ibx, iby, ibx + ibr, iby);
+        ctx.closePath();
+        ctx.clip();
+        const sheen = ctx.createLinearGradient(0, iby, 0, iby + 70);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+        sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(ibx, iby, ibw, 70);
+        ctx.restore();
+
+        // Miniature illustration medallion on top-left of header
+        const medX = bx + 78;
+        const medY = by + 72;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(medX, medY, 42, 0, Math.PI * 2);
+        ctx.fillStyle = palette.medallionBg;
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = palette.accent;
+        ctx.stroke();
+        drawBubbleMiniItem(ctx, opts.iconItem, medX, medY, 29);
+        ctx.restore();
+
+        // Speaker kicker & dialogue title
+        const headX = medX + 60;
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = '800 18px "Outfit", "Plus Jakarta Sans", "Arial", sans-serif';
+        ctx.fillStyle = palette.accent;
+        ctx.fillText(`✦ ${palette.speakerLabel}`, headX, by + 31);
+
+        ctx.font = '800 31px "Outfit", "Plus Jakarta Sans", "Arial", sans-serif';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(opts.title, headX, by + 58, bw - 190);
+        ctx.restore();
+
+        // Subtle divider line below header
+        const dividerY = by + 128;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(bx + 36, dividerY);
+        ctx.lineTo(bx + bw - 36, dividerY);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = palette.accent;
+        ctx.globalAlpha = 0.24;
+        ctx.stroke();
+        ctx.restore();
+
+        // Auto-fitted wrapped spoken dialogue text
+        const textAreaTop = dividerY + 18;
+        const textAreaBottom = by + bh - 26;
+        const textAreaH = textAreaBottom - textAreaTop;
+        const maxTextW = bw - 88;
+
+        const wrapLines = (fontPx: number) => {
+          ctx.font = `700 ${fontPx}px "Outfit", "Plus Jakarta Sans", "Arial", sans-serif`;
+          const words = opts.text.split(' ');
+          const lines: string[] = [];
+          let cur = '';
+          for (let i = 0; i < words.length; i++) {
+            const candidate = cur + words[i] + ' ';
+            if (ctx.measureText(candidate).width > maxTextW && cur.length > 0) {
+              lines.push(cur.trimEnd());
+              cur = words[i] + ' ';
+            } else {
+              cur = candidate;
+            }
+          }
+          if (cur.trim().length > 0) lines.push(cur.trimEnd());
+          return lines;
+        };
+
+        const presets: Array<{ px: number; lh: number }> = [
+          { px: 40, lh: 52 },
+          { px: 36, lh: 47 },
+          { px: 32, lh: 42 },
+          { px: 28, lh: 37 },
+        ];
+        let chosenPx = 28;
+        let chosenLh = 37;
+        let lines = wrapLines(chosenPx);
+        for (const preset of presets) {
+          const candidate = wrapLines(preset.px);
+          if (candidate.length <= 5 && candidate.length * preset.lh <= textAreaH) {
+            chosenPx = preset.px;
+            chosenLh = preset.lh;
+            lines = candidate;
+            break;
+          }
         }
+
+        const blockH = lines.length * chosenLh;
+        const startY = textAreaTop + Math.max(0, (textAreaH - blockH) * 0.44);
+
+        ctx.save();
+        ctx.font = `700 ${chosenPx}px "Outfit", "Plus Jakarta Sans", "Arial", sans-serif`;
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        const centerX = bx + bw * 0.5;
+        for (let i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i], centerX, startY + i * chosenLh);
+        }
+        ctx.restore();
+
+        if (opts.pageLabel) {
+          ctx.save();
+          ctx.font = '800 20px "Outfit", "Plus Jakarta Sans", "Arial", sans-serif';
+          ctx.fillStyle = palette.accent;
+          ctx.globalAlpha = 0.72;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(opts.pageLabel, bx + bw - 34, by + bh - 16);
+          ctx.restore();
+        }
+
         tipTexture.needsUpdate = true;
       };
 
-      const tipBubbleGeo = new THREE.PlaneGeometry(2.45, 1.225);
+      const tipBubbleGeo = new THREE.PlaneGeometry(2.55, 1.395);
       const tipBubbleMat = new THREE.MeshBasicMaterial({
         map: tipTexture,
         transparent: true,
@@ -5465,16 +5702,19 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 14
         );
 
+        const tipIdx = elfTipIndex % ELF_GAMEPLAY_TIPS.length;
         elfTipIndex++;
+        const tipEntry = ELF_GAMEPLAY_TIPS[tipIdx];
 
         activeTipActor = elf;
-        activeTipTimer = 4.2;
-        const elfBubbleSets: Array<Array<VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note'>> = [
-          ['cookie', 'candycane', 'gift'],
-          ['heart', 'gift', 'star'],
-          ['cookie', 'apple', 'note'],
-        ];
-        renderTipCanvas(elfBubbleSets[elfTipIndex % elfBubbleSets.length]);
+        activeTipTimer = 8.5;
+        renderTipCanvas({
+          speaker: 'elf',
+          title: tipEntry.title,
+          text: tipEntry.text,
+          iconItem: tipEntry.bubbleIcon,
+          pageLabel: `${tipIdx + 1}/${ELF_GAMEPLAY_TIPS.length}`,
+        });
         tipBubbleMesh.visible = true;
 
         onElfTipShowRef.current?.(null);
@@ -5514,15 +5754,19 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 12
         );
 
+        const triviaIdx = owlTriviaIndex % OWL_CHRISTMAS_TRIVIA.length;
         owlTriviaIndex++;
+        const triviaEntry = OWL_CHRISTMAS_TRIVIA[triviaIdx];
 
         activeTipActor = owl;
-        activeTipTimer = 4.5;
-        const owlBubbleSets: Array<Array<VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note'>> = [
-          ['moon', 'star', 'fish'],
-          ['star', 'apple', 'heart'],
-        ];
-        renderTipCanvas(owlBubbleSets[owlTriviaIndex % owlBubbleSets.length]);
+        activeTipTimer = 8.5;
+        renderTipCanvas({
+          speaker: 'owl',
+          title: triviaEntry.title,
+          text: triviaEntry.text,
+          iconItem: triviaEntry.bubbleIcon,
+          pageLabel: `${triviaIdx + 1}/${OWL_CHRISTMAS_TRIVIA.length}`,
+        });
         tipBubbleMesh.visible = true;
 
         onElfTipShowRef.current?.(null);
@@ -5547,15 +5791,19 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 14
         );
 
+        const jokeIdx = snowmanJokeIndex % SNOWMAN_CHRISTMAS_JOKES.length;
         snowmanJokeIndex++;
+        const jokeEntry = SNOWMAN_CHRISTMAS_JOKES[jokeIdx];
 
         activeTipActor = snowman;
-        activeTipTimer = 4.5;
-        const snowmanBubbleSets: Array<Array<VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note'>> = [
-          ['snowflake', 'carrot', 'heart'],
-          ['snowflake', 'note', 'star'],
-        ];
-        renderTipCanvas(snowmanBubbleSets[snowmanJokeIndex % snowmanBubbleSets.length]);
+        activeTipTimer = 8.5;
+        renderTipCanvas({
+          speaker: 'snowman',
+          title: jokeEntry.title,
+          text: jokeEntry.text,
+          iconItem: jokeEntry.bubbleIcon,
+          pageLabel: `${jokeIdx + 1}/${SNOWMAN_CHRISTMAS_JOKES.length}`,
+        });
         tipBubbleMesh.visible = true;
 
         onElfTipShowRef.current?.(null);
@@ -7433,21 +7681,35 @@ uniform float uWhipZ;${extraVertAttr}`
           treeStarMat.emissiveIntensity = 4.0 + 2.0 * Math.sin(totalElapsed * 4.5);
         }
 
-        // Update 3D flat billboard speech bubble position and orientation toward camera
+        // Update 3D flat billboard speech bubble position, responsive scale, and camera orientation
         if (activeTipActor && activeTipTimer > 0) {
           activeTipTimer -= dt;
           if (activeTipTimer <= 0) {
             dismissElfTip();
           } else {
-            const bubbleOffsetY =
+            camera.getWorldPosition(_petCamLocal);
+            dioramaGroup.worldToLocal(_petCamLocal);
+            const camDist = Math.max(1.8, _petCamLocal.distanceTo(activeTipActor.group.position));
+            const maxPortraitScale =
+              camera.aspect < 1
+                ? (camDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 2 * camera.aspect * 0.88) / 2.55
+                : 1.42;
+            const bubbleScale = THREE.MathUtils.clamp(
+              camDist / 3.85,
+              0.56,
+              Math.max(0.56, maxPortraitScale)
+            );
+            tipBubbleMesh.scale.setScalar(bubbleScale);
+            const halfH = 0.6975 * bubbleScale;
+            const headTopY =
               activeTipActor.kind === 'owl'
-                ? 1.18
+                ? 0.58
                 : activeTipActor.kind === 'snowman'
-                  ? 2.95 * activeTipActor.group.scale.y
-                  : 2.15;
+                  ? 2.2 * activeTipActor.group.scale.y
+                  : 1.82;
             tipBubbleMesh.position.set(
               activeTipActor.group.position.x,
-              activeTipActor.group.position.y + bubbleOffsetY,
+              activeTipActor.group.position.y + headTopY + halfH,
               activeTipActor.group.position.z
             );
             tipBubbleMesh.lookAt(camera.position);
@@ -8946,7 +9208,7 @@ uniform float uWhipZ;${extraVertAttr}`
                 blinkCycle < 0.16 ? Math.sin((blinkCycle / 0.16) * Math.PI) : 0,
                 hitWinceAmt
               );
-              const openLid = isCelebrating || (isInteracting && interactStyle === 'laugh') ? -0.46 : -0.62;
+              const openLid = isCelebrating || (isInteracting && interactStyle === 'laugh') ? -0.36 : -0.48;
               const lidRot = THREE.MathUtils.lerp(openLid, 0.42, blinkAmt);
               actor.leftEyelid.rotation.x = lidRot;
               actor.rightEyelid.rotation.x = lidRot;
@@ -11483,10 +11745,8 @@ uniform float uWhipZ;${extraVertAttr}`
           camera.getWorldPosition(_petCamLocal);
           dioramaGroup.worldToLocal(_petCamLocal);
           const distToActor = _petCamLocal.distanceTo(activeTipActor.group.position);
-          if (distToActor > 10.5 || activeTipTimer <= 0) {
-            activeTipActor = null;
-            activeTipTimer = 0;
-            onElfTipShowRef.current?.(null);
+          if (distToActor > 13.5 || activeTipTimer <= 0) {
+            dismissElfTip();
           } else {
             _petCamLocal.copy(activeTipActor.group.position);
             _petCamLocal.y +=
