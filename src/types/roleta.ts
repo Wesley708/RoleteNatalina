@@ -295,5 +295,3 @@ export const SCENE_MODEL_SECTIONS: SceneModelCatalogSection[] = [
   },
 ];
 
-export type RoletaFpsLimit = 'unlimited' | 'vsync' | '144' | '120' | '60';
-

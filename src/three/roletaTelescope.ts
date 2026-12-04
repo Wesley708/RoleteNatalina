@@ -124,156 +124,100 @@ export interface LittlePrinceDialoguePair {
 
 export const LITTLE_PRINCE_DIALOGUES: LittlePrinceDialoguePair[] = [
   {
-    prince: 'Olha a aurora boreal dançando no céu do globo! Parece um véu de esmeralda e violeta.',
-    rose: 'Um espetáculo admirável... embora nenhuma aurora boreal tenha o meu rubor!',
+    prince: 'Quando criança, um aviador desenhou uma jiboia engolindo um elefante, mas os adultos só viram um chapéu.',
+    rose: 'Adultos nunca entendem nada sozinhos, e é cansativo para as crianças ter que explicar tudo.',
   },
   {
-    prince: 'Quando a aurora boreal acende sobre os pinheiros, até as renas param para sonhar.',
-    rose: 'Elas com certeza pensam que a aurora boreal copiou as cores do meu amanhecer!',
+    prince: 'Anos depois, caído no deserto do Saara, esse aviador ouviu minha voz pedir: "Por favor, desenha um carneiro!"',
+    rose: 'E de tanto você insistir, ele desenhou uma caixa furada e jurou que o carneirinho dormia lá dentro!',
   },
   {
-    prince: 'Será que a aurora boreal nasce quando alguém faz um pedido sincero de Natal?',
-    rose: 'Ou quando eu brilho um pouquinho mais forte sob minha redoma de cristal!',
+    prince: 'Contei a ele sobre este nosso pequeno B-612, onde basta arrastar a cadeira para ver quarenta e três pôres do sol.',
+    rose: 'Eu sei bem... quando você ficava triste, gostava de assistir ao sol se pondo sem parar.',
   },
   {
-    prince: 'Veja como o céu reflete a aurora boreal até na cúpula de vidro do globo!',
-    rose: 'Parece magia de Natal pintando o vidro... dá até vontade de aplaudir!',
+    prince: 'Todo dia arranco os brotos de baobá antes que rachem o planeta, e limpo nossos dois vulcões ativos e o extinto.',
+    rose: 'Cuidar do seu planeta é uma questão de disciplina... mas confesse que dá um trabalhão!',
   },
   {
-    prince: 'Olha lá embaixo, Rosa! Um globo de neve inteiro aceso com renas e duendes!',
-    rose: 'Bonito, sim... mas nenhuma daquelas luzinhas tem o charme dos meus quatro espinhos!',
+    prince: 'Lembro quando você brotou de uma semente vinda de longe, escolhendo as cores devagar para surgir linda com o sol.',
+    rose: 'Eu quase não dormi de tanto me arrumar! Só disse "Acabo de despertar..." para disfarçar a vaidade.',
   },
   {
-    prince: 'Tem alguém lá na vila nos espiando pela luneta bem agora!',
-    rose: 'Então ajeite esse cachecol dourado! Uma rosa única precisa estar impecável.',
+    prince: 'Logo você pediu biombo, redoma de vidro e água fresca, dizendo não temer tigres com seus quatro espinhos.',
+    rose: 'Eu era jovem demais para saber amar! E morria de medo do vento frio, embora fingisse coragem.',
   },
   {
-    prince: 'Já varri nossos três vulcões hoje e arranquei todos os brotos de baobá.',
-    rose: 'Muito bem! Agora confere minha redoma de vidro... o vento espacial está gelado!',
+    prince: 'Confuso com suas queixas, decidi viajar pelo espaço. Só no adeus você confessou seu amor e me desejou paz.',
+    rose: 'Eu fui orgulhosa, meu príncipe. Disse "Fui boba, perdoa-me, tenta ser feliz", e deixei você partir livre.',
   },
   {
-    prince: 'Foi o tempo que dediquei a você que tornou você tão importante no universo.',
-    rose: 'Que frase linda, principezinho... mas não esquece da minha água fresca, viu?',
+    prince: 'No primeiro asteroide encontrei um rei solitário que achava mandar nas estrelas, mas só dava ordens razoáveis.',
+    rose: 'Mandar o sol se pôr na hora certa é fácil! Difícil mesmo é saber julgar a si mesmo com justiça.',
   },
   {
-    prince: 'No Natal, cada estrela no céu parece um guizo dourado rindo baixinho.',
-    rose: 'E o meu perfume chega até a vila e vence os biscoitos de gengibre!',
+    prince: 'No segundo planeta morava um vaidoso que só escutava elogios e tirava o chapéu toda vez que alguém aplaudia.',
+    rose: 'Pobrezinho... eu também fui vaidosa um dia, mas ao menos você guardava meu perfume no coração.',
   },
   {
-    prince: 'O essencial é invisível aos olhos... mas o coração sente daqui de cima.',
-    rose: 'Feliz Natal, viajante da luneta! Cuide com carinho do seu pequeno mundo.',
+    prince: 'Depois vi um bêbado calado diante de garrafas vazias e cheias: bebia para esquecer a vergonha que sentia de beber.',
+    rose: 'Os adultos às vezes giram em círculos tristes dentro das próprias desculpas.',
   },
   {
-    prince: 'Em um planeta tão miúdo, basta puxar a cadeira para ver o pôr do sol!',
-    rose: 'E as minhas pétalas ficam ainda mais aveludadas na luz dourada do entardecer.',
+    prince: 'O quarto homem contava estrelas sem parar para se dizer dono delas, mas nunca fazia nada de útil por nenhuma.',
+    rose: 'Possuir uma flor é ser útil a ela: regar, proteger e escutar. Números não guardam carinho!',
   },
   {
-    prince: 'Desenhei um carneirinho na caixa... mas prometo que ele veio de focinheira!',
-    rose: 'Acho bom mesmo! Minhas pétalas são raras demais para virar lanche de carneiro!',
+    prince: 'No menor planeta, um acendedor acendia e apagava o lampião a cada minuto, fiel a uma ordem antiga.',
+    rose: 'Entre tantos adultos, foi o único que não parecia ridículo, pois cuidava de outra coisa além de si.',
   },
   {
-    prince: 'A raposa me segredou que a gente só conhece de verdade aquilo que cativa.',
-    rose: 'E você me cativou, príncipe... por isso sou única entre milhões de flores.',
+    prince: 'O geógrafo escrevia livros enormes sobre coisas eternas, mas recusou anotar você dizendo que flores são efêmeras.',
+    rose: 'Efêmera quer dizer ameaçada de desaparecer em breve... foi aí que você sentiu remorso por me deixar só!',
   },
   {
-    prince: 'Se alguém ama uma flor única entre as estrelas, isso basta para ser feliz.',
-    rose: 'Viu só? Eu dizia que valia a pena regar minhas raízes toda manhã!',
+    prince: 'O sétimo planeta foi a Terra! Caí no deserto e achei uma serpente dourada que prometia devolver quem tocasse ao céu.',
+    rose: 'Que encontro misterioso... ela falava em enigmas sobre o caminho de volta para nossa estrela.',
   },
   {
-    prince: 'As estrelas se acendem lá em cima para que cada um encontre a sua um dia.',
-    rose: 'A minha estrela mora bem ao seu lado... mesmo quando você reclama do frio!',
+    prince: 'Atravessei montanhas e achei um jardim com cinco mil rosas iguais a você. Chorei ao pensar que não era única.',
+    rose: 'Cinco mil flores iguais por fora... mas nenhuma delas tinha sido cuidada pelas suas mãos!',
   },
   {
-    prince: 'Os adultos vivem contando números... e lá embaixo todos só querem brincar na neve!',
-    rose: 'Deveriam guardar as calculadoras e aprender a sentir o perfume de uma flor.',
+    prince: 'Então surgiu uma raposa sob a macieira e me disse: "Não posso brincar contigo, ainda não fui cativada."',
+    rose: 'E o que essa raposa sábia explicou para você sobre esse tal de "cativar"?',
   },
   {
-    prince: 'Veja os duendes rindo perto da fogueira e dos coelhos! Parecem tão leves.',
-    rose: 'Uma fogueirinha cósmica cairia bem... meus espinhos estão quase tiritando!',
+    prince: '"Cativar é criar laços", ela disse. "Se me cativares, seremos únicos e o trigo dourado me lembrará você!"',
+    rose: 'O trigo tem a cor dos seus cabelos... que jeito lindo de tornar o mundo inteiro especial!',
   },
   {
-    prince: 'Nunca se deve dar ouvidos às queixas das flores... basta admirá-las.',
-    rose: 'Queixas?! Eu apenas cobro a atenção devida à flor mais nobre da galáxia!',
+    prince: 'Ao lembrar de você, entendi a raposa: foi o tempo que perdi com a minha rosa que a tornou tão importante.',
+    rose: 'E é por isso que, entre milhões de flores, eu sou única para você, e você é único para mim.',
   },
   {
-    prince: 'Mesmo que eu visite mil planetas, meu coração sempre volta para você.',
-    rose: 'Eu sei, meu pequeno príncipe... agora me cubra com a redoma com cuidado.',
+    prince: 'Na despedida, a raposa revelou seu segredo: "Só se vê bem com o coração; o essencial é invisível aos olhos."',
+    rose: 'Tu te tornas eternamente responsável por aquilo que cativas... essa lição vale para a vida toda.',
   },
   {
-    prince: 'Ouço o sino da roleta natalina ecoando no espaço... é noite de Natal!',
-    rose: 'Que o sino traga paz à vila inteira. E feliz Natal para você também!',
+    prince: 'Vi trens correndo atrás de nada e um vendedor de pílulas que matavam a sede para economizar cinquenta minutos.',
+    rose: 'Se eu tivesse cinquenta e três minutos livres, caminharia bem devagar em direção a uma fonte fresca!',
   },
   {
-    prince: 'Viu a coruja branca voando de telhado em telhado lá dentro do globo?',
-    rose: 'Vi sim! Ela tem quase tanta elegância quanto eu... quase!',
+    prince: 'Com sede no deserto, o aviador e eu achamos um poço sob o luar: o que embeleza o deserto é esconder um poço.',
+    rose: 'A água cantando naquela roldana valia mais que qualquer tesouro contado pelos adultos.',
   },
   {
-    prince: 'As renas puxam o ar gelado com o nariz vermelho brilhando na nevasca!',
-    rose: 'Se o vento delas bater aqui em cima, trate de colocar meu biombo na hora!',
+    prince: 'Um ano após chegar à Terra, aceitei a ajuda da serpente dourada para voltar até você, deixando só o corpo pesado.',
+    rose: 'Nosso pequeno planeta estava longe demais para a casca, mas perto demais para o amor.',
   },
   {
-    prince: 'Aquele globo de cristal guarda uma vila inteira dentro de uma bolha de luz.',
-    rose: 'Pois a minha redoma também guarda um universo inteiro... a mim mesma!',
+    prince: 'Dei ao aviador um presente eterno: quando olhar a noite, parecerá que todas as estrelas riem como guizos para ele.',
+    rose: 'Quem aprendeu a amar olha para o céu e nunca mais vê apenas pontos frios no escuro.',
   },
   {
-    prince: 'Às vezes sinto saudade da raposa dourada e dos trigais que balançam ao vento.',
-    rose: 'O trigo tem a cor dos seus cabelos... mas sou eu quem perfuma as suas noites.',
-  },
-  {
-    prince: 'Conheci um astrônomo que só anotava estrelas grandes e esquecia as pequenas.',
-    rose: 'Que tolice! As coisas mais preciosas cabem na palma da mão.',
-  },
-  {
-    prince: 'Olha o farol da montanha girando na neve para guiar quem está longe de casa.',
-    rose: 'É bonito ver alguém acender luzes para que ninguém se perca no escuro.',
-  },
-  {
-    prince: 'Meus dois vulcões ativos até esquentam os pés da nossa pequena planície!',
-    rose: 'Ótimo para esquentar meu chá imaginário e afastar a geada das minhas folhas.',
-  },
-  {
-    prince: 'Não tenha medo dos tigres, Rosa! Não existem tigres neste asteroide.',
-    rose: 'Não temo tigre algum! Tenho quatro espinhos afiados para me defender.',
-  },
-  {
-    prince: 'Mas você morre de medo de correntes de ar... vou fechar bem a redoma.',
-    rose: 'Medo, não! Uma flor de alta estirpe apenas exige cuidados refinados.',
-  },
-  {
-    prince: 'Um rei me ofereceu um planeta inteiro, mas não havia flores nem canções lá.',
-    rose: 'Fez muito bem em recusar! De que vale um trono sem ninguém para cativar?',
-  },
-  {
-    prince: 'O acendedor de lampiões trabalhava sem descanso para iluminar a noite alheia.',
-    rose: 'Entre tantos adultos apressados, esse ao menos cuidava de algo belo.',
-  },
-  {
-    prince: 'O que deixa o deserto tão bonito é saber que ele esconde um poço em algum lugar.',
-    rose: 'E o que deixa o céu infinito mais doce é a minha companhia ao seu lado.',
-  },
-  {
-    prince: 'Todas as estrelas lá fora parecem quinhentos milhões de guizos cantando.',
-    rose: 'E a sua risada, principezinho, é a música mais bonita deste Natal.',
-  },
-  {
-    prince: 'Olha os coelhinhos na neve! Aposto que adorariam cenouras docinhas hoje.',
-    rose: 'Contanto que fiquem bem longe do meu jardim de musgo, podem pular à vontade!',
-  },
-  {
-    prince: 'A roda da roleta gira cheia de presentes brilhando no centro da praça.',
-    rose: 'O melhor presente de todo o cosmos já está aqui bem na sua frente, bobinho!',
-  },
-  {
-    prince: 'Cada floco de neve parece uma estrela que decidiu visitar a vila na terra.',
-    rose: 'Pois avise esses flocos para não esfriarem demais o nosso observador da luneta!',
-  },
-  {
-    prince: 'Você acha que lá na vila eles também olham para as estrelas fazendo desejos?',
-    rose: 'Com certeza! E talvez o desejo de alguém fosse justamente nos encontrar hoje.',
-  },
-  {
-    prince: 'Prometo nunca deixar você sozinha no silêncio frio do espaço, minha Rosa.',
-    rose: 'E eu prometo desabrochar a cada manhã só para ver seu sorriso.',
+    prince: 'E hoje, quem nos espia pela luneta já sabe: mesmo em mundos pequenos, o que importa é cuidar de quem se ama.',
+    rose: 'Pois só o coração enxerga o que é verdadeiro. Volte sempre para conversar conosco, amigo!',
   },
 ];
 
@@ -646,7 +590,8 @@ function drawCosmicSpeechBubble(
   accentHex: string,
   topHex: string,
   bottomHex: string,
-  tailAlign: 'left' | 'right'
+  tailAlign: 'left' | 'right',
+  chapterBadge?: string
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -751,7 +696,7 @@ function drawCosmicSpeechBubble(
   drawFourPointSparkle(ctx, bx + bw - 44, by + bh - 40, 12, accentHex);
   drawFourPointSparkle(ctx, bx + bw - 68, by + 34, 7, accentHex);
 
-  // Word-wrapped dialogue text: darker (#020617), larger, thicker (800 weight + ink stroke)
+  // Word-wrapped dialogue text: darker (#020617), auto-fitted so no words are ever clipped
   const wrapText = (fontPx: number) => {
     ctx.font = `800 ${fontPx}px "Outfit", "Plus Jakarta Sans", "Arial", sans-serif`;
     const words = text.split(' ');
@@ -771,23 +716,28 @@ function drawCosmicSpeechBubble(
     return lines;
   };
 
-  let fontPx = 56;
+  const fitPresets: Array<{ px: number; lh: number }> = [
+    { px: 54, lh: 68 },
+    { px: 46, lh: 58 },
+    { px: 40, lh: 50 },
+    { px: 36, lh: 45 },
+  ];
+  let fontPx = 36;
+  let lineH = 45;
   let lines = wrapText(fontPx);
-  let lineH = 72;
-  if (lines.length > 3) {
-    fontPx = 47;
-    lines = wrapText(fontPx);
-    lineH = 60;
-  }
-  if (lines.length > 4) {
-    fontPx = 40;
-    lines = wrapText(fontPx);
-    lineH = 52;
+  for (const preset of fitPresets) {
+    const candidate = wrapText(preset.px);
+    if (candidate.length <= 5 && candidate.length * preset.lh <= bh - 54) {
+      fontPx = preset.px;
+      lineH = preset.lh;
+      lines = candidate;
+      break;
+    }
   }
 
-  const visibleLines = Math.min(4, lines.length);
-  const blockH = visibleLines * lineH;
-  const startY = by + Math.max(26, (bh - blockH) * 0.5);
+  const blockH = lines.length * lineH;
+  const bottomReserve = chapterBadge ? 24 : 0;
+  const startY = by + Math.max(22, (bh - bottomReserve - blockH) * 0.5);
 
   ctx.font = `800 ${fontPx}px "Outfit", "Plus Jakarta Sans", "Arial", sans-serif`;
   ctx.fillStyle = '#020617';
@@ -797,9 +747,20 @@ function drawCosmicSpeechBubble(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   const centerX = bx + bw * 0.5;
-  for (let i = 0; i < visibleLines; i++) {
+  for (let i = 0; i < lines.length; i++) {
     ctx.strokeText(lines[i], centerX, startY + i * lineH);
     ctx.fillText(lines[i], centerX, startY + i * lineH);
+  }
+
+  if (chapterBadge) {
+    ctx.save();
+    ctx.font = '700 22px "Outfit", "Plus Jakarta Sans", "Arial", sans-serif';
+    ctx.fillStyle = accentHex;
+    ctx.globalAlpha = 0.78;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(chapterBadge, bx + bw - 62, by + bh - 18);
+    ctx.restore();
   }
 }
 
@@ -3679,51 +3640,28 @@ export function createLittlePrincePlanet(isLow = false): LittlePrincePlanetRig {
   roseBubbleMesh.visible = false;
   closeUpDetailGroup.add(roseBubbleMesh);
 
-  let dialogueDeck: number[] = [];
-  let deckCursor = 0;
-  let lastShownIdx = -1;
-
-  const shuffleDeck = () => {
-    dialogueDeck = Array.from({ length: LITTLE_PRINCE_DIALOGUES.length }, (_, i) => i);
-    for (let i = dialogueDeck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = dialogueDeck[i];
-      dialogueDeck[i] = dialogueDeck[j];
-      dialogueDeck[j] = tmp;
-    }
-    if (dialogueDeck.length > 1 && dialogueDeck[0] === lastShownIdx) {
-      const swapIdx = 1 + Math.floor(Math.random() * (dialogueDeck.length - 1));
-      const tmp = dialogueDeck[0];
-      dialogueDeck[0] = dialogueDeck[swapIdx];
-      dialogueDeck[swapIdx] = tmp;
-    }
-    deckCursor = 0;
-  };
-
-  const nextRandomPairIndex = (): number => {
-    if (deckCursor >= dialogueDeck.length) {
-      shuffleDeck();
-    }
-    const picked = dialogueDeck[deckCursor++];
-    lastShownIdx = picked;
-    return picked;
-  };
-
-  shuffleDeck();
-  let dialoguePairIdx = nextRandomPairIndex();
+  let dialoguePairIdx = 0;
+  let hasEnteredTelescopeOnce = false;
   let pairElapsed = 0;
-  const PAIR_DURATION = 12.0;
+  const PAIR_DURATION = 13.5;
   let renderedPairIdx = -1;
 
+  const advanceSequentialPairIndex = (): number => {
+    return (dialoguePairIdx + 1) % LITTLE_PRINCE_DIALOGUES.length;
+  };
+
   const syncPairTextures = (idx: number) => {
-    const pair = LITTLE_PRINCE_DIALOGUES[idx % LITTLE_PRINCE_DIALOGUES.length];
+    const safeIdx = ((idx % LITTLE_PRINCE_DIALOGUES.length) + LITTLE_PRINCE_DIALOGUES.length) % LITTLE_PRINCE_DIALOGUES.length;
+    const pair = LITTLE_PRINCE_DIALOGUES[safeIdx];
+    const chapterBadge = `${safeIdx + 1}/${LITTLE_PRINCE_DIALOGUES.length}`;
     drawCosmicSpeechBubble(
       princeCanvas,
       pair.prince,
       '#d97706',
       '#fffef6',
       '#fef3c7',
-      'right'
+      'right',
+      chapterBadge
     );
     princeTex.needsUpdate = true;
 
@@ -3736,15 +3674,20 @@ export function createLittlePrincePlanet(isLow = false): LittlePrincePlanetRig {
       'left'
     );
     roseTex.needsUpdate = true;
-    renderedPairIdx = idx;
+    renderedPairIdx = safeIdx;
   };
   syncPairTextures(dialoguePairIdx);
 
   return {
     group,
     resetDialogue: () => {
+      if (!hasEnteredTelescopeOnce) {
+        hasEnteredTelescopeOnce = true;
+        dialoguePairIdx = 0;
+      } else if (pairElapsed >= 3.5) {
+        dialoguePairIdx = advanceSequentialPairIndex();
+      }
       pairElapsed = 0.25;
-      dialoguePairIdx = nextRandomPairIndex();
       if (renderedPairIdx !== dialoguePairIdx) {
         syncPairTextures(dialoguePairIdx);
       }
@@ -3829,29 +3772,29 @@ export function createLittlePrincePlanet(isLow = false): LittlePrincePlanetRig {
         );
       }
 
-      // Dialogue progression & speaker animation (+30% duration)
+      // Sequential book story progression & speaker animation
       if (telescopeActive) {
         pairElapsed += dt;
         if (pairElapsed >= PAIR_DURATION) {
           pairElapsed = 0;
-          dialoguePairIdx = nextRandomPairIndex();
+          dialoguePairIdx = advanceSequentialPairIndex();
           syncPairTextures(dialoguePairIdx);
         }
 
-        // Prince speaks immediately (0..11.85s); Rose answers at 2.15s (2.15..11.95s)
+        // Prince speaks immediately (0..13.35s); Rose answers at 1.75s (1.75..13.45s)
         const princeAlpha =
           pairElapsed < 0.42
             ? pairElapsed / 0.42
-            : pairElapsed > 11.15
-              ? Math.max(0, 1 - (pairElapsed - 11.15) / 0.7)
+            : pairElapsed > 12.65
+              ? Math.max(0, 1 - (pairElapsed - 12.65) / 0.7)
               : 1;
         const roseAlpha =
-          pairElapsed < 2.15
+          pairElapsed < 1.75
             ? 0
-            : pairElapsed < 2.60
-              ? (pairElapsed - 2.15) / 0.45
-              : pairElapsed > 11.25
-                ? Math.max(0, 1 - (pairElapsed - 11.25) / 0.7)
+            : pairElapsed < 2.20
+              ? (pairElapsed - 1.75) / 0.45
+              : pairElapsed > 12.75
+                ? Math.max(0, 1 - (pairElapsed - 12.75) / 0.7)
                 : 1;
 
         princeBubbleMesh.visible = princeAlpha > 0.02;
@@ -3860,8 +3803,8 @@ export function createLittlePrincePlanet(isLow = false): LittlePrincePlanetRig {
         roseBubbleMat.opacity = roseAlpha;
 
         // Expressive speaker nods & articulated arm gestures while talking
-        const princeTalking = pairElapsed < 4.6;
-        const roseTalking = pairElapsed >= 2.2 && pairElapsed < 10.2;
+        const princeTalking = pairElapsed < 5.2;
+        const roseTalking = pairElapsed >= 1.8 && pairElapsed < 11.4;
 
         princeHead.rotation.y = princeTalking
           ? 0.24 + Math.sin(elapsed * 4.5) * 0.12

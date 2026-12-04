@@ -112,9 +112,9 @@ export function buildWheelRig(
     return g;
   };
 
-  const ringSegs = isLow ? 36 : 64;
-  const drumSegs = isLow ? 32 : 56;
-  const latheSegs = isLow ? 22 : 40;
+  const ringSegs = isLow ? 48 : 64;
+  const drumSegs = isLow ? 40 : 56;
+  const latheSegs = isLow ? 28 : 40;
   const boxSegs = isLow ? 2 : 3;
 
   const root = new THREE.Group();
@@ -130,72 +130,46 @@ export function buildWheelRig(
   const wheelRadius = 2.65;
   const rimRadius = 2.76;
 
-  // Lightweight Wheel-Specific Material Pairs (Médio = Phong/Lambert zero-IBL, Alto = full PBR)
-  const wheelWalnutMatLow = new THREE.MeshPhongMaterial({
-    map: mats.walnut.map,
-    specular: 0x3b2416,
-    shininess: 14,
-    emissive: 0x0c0603,
-    emissiveIntensity: 0.25,
-  });
-  const wheelGoldMatLow = new THREE.MeshPhongMaterial({
-    color: 0xeab646,
-    specular: 0xfff3b8,
-    shininess: 46,
-    emissive: 0x5c3e10,
-    emissiveIntensity: 0.52,
-  });
-  const wheelRedMatLow = new THREE.MeshLambertMaterial({
-    color: 0xa8161e,
-  });
-  const wheelPineMatLow = new THREE.MeshLambertMaterial({
-    color: 0x225538,
-  });
-  disposableMats.push(wheelWalnutMatLow, wheelGoldMatLow, wheelRedMatLow, wheelPineMatLow);
-
+  // Reuse calibrated shared Standard PBR materials in both Médio and Alto:
+  // the hero wheel adds minimal shader/GPU cost while gaining metallic brass reflections,
+  // warm walnut sheen, and glossy jewel highlights.
   const walnutMatRefs: THREE.Mesh[] = [];
   const brassMatRefs: Array<THREE.Mesh | THREE.InstancedMesh> = [];
   const redMatRefs: THREE.Mesh[] = [];
   const pineMatRefs: Array<THREE.Mesh | THREE.InstancedMesh> = [];
 
-  const initialWalnutMat: THREE.Material = isLow ? wheelWalnutMatLow : mats.walnut;
-  const initialBrassMat: THREE.Material = isLow ? wheelGoldMatLow : mats.brass;
-  const initialRedMat: THREE.Material = isLow ? wheelRedMatLow : mats.festiveRed;
-  const initialPineMat: THREE.Material = isLow ? wheelPineMatLow : mats.pineGreen;
+  const initialWalnutMat: THREE.Material = mats.walnut;
+  const initialBrassMat: THREE.Material = mats.brass;
+  const initialRedMat: THREE.Material = mats.festiveRed;
+  const initialPineMat: THREE.Material = mats.pineGreen;
 
   // 1. Circular Paved Stone Plaza Floor + Stepped Walnut Stage + Rear A-Frame Axle Tower
   const plazaFloorTex = createPlazaFloorTexture(maxAnisotropy);
-  const plazaFloorMatHigh = new THREE.MeshStandardMaterial({
+  const plazaFloorMat = new THREE.MeshStandardMaterial({
     map: plazaFloorTex,
     roughness: 0.78,
     metalness: 0.04,
     envMapIntensity: 0.35,
   });
-  const plazaFloorMatLow = new THREE.MeshLambertMaterial({
-    map: plazaFloorTex,
-  });
-  const plazaStoneMatHigh = new THREE.MeshStandardMaterial({
+  const plazaStoneMat = new THREE.MeshStandardMaterial({
     color: 0x8c7b6b,
     roughness: 0.86,
     metalness: 0.03,
     envMapIntensity: 0.3,
   });
-  const plazaStoneMatLow = new THREE.MeshLambertMaterial({
-    color: 0x8c7b6b,
-  });
-  disposableMats.push(plazaFloorMatHigh, plazaFloorMatLow, plazaStoneMatHigh, plazaStoneMatLow);
+  disposableMats.push(plazaFloorMat, plazaStoneMat);
 
   const plazaBaseGeo = trackGeo(
     new THREE.CylinderGeometry(WHEEL_PLAZA_RADIUS, WHEEL_PLAZA_RADIUS + 0.12, 0.14, ringSegs)
   );
-  const plazaBase = new THREE.Mesh(plazaBaseGeo, isLow ? plazaStoneMatLow : plazaStoneMatHigh);
+  const plazaBase = new THREE.Mesh(plazaBaseGeo, plazaStoneMat);
   plazaBase.name = 'Piso_Circular_Praca_Roleta';
   plazaBase.position.set(0, 0.0, 0);
   plazaBase.receiveShadow = true;
   root.add(plazaBase);
 
   const plazaSurfaceGeo = trackGeo(new THREE.CircleGeometry(WHEEL_PLAZA_RADIUS - 0.04, ringSegs));
-  const plazaSurface = new THREE.Mesh(plazaSurfaceGeo, isLow ? plazaFloorMatLow : plazaFloorMatHigh);
+  const plazaSurface = new THREE.Mesh(plazaSurfaceGeo, plazaFloorMat);
   plazaSurface.rotation.x = -Math.PI / 2;
   plazaSurface.position.set(0, 0.072, 0);
   plazaSurface.receiveShadow = true;
@@ -204,7 +178,7 @@ export function buildWheelRig(
   const plazaCurbGeo = trackGeo(
     new THREE.TorusGeometry(WHEEL_PLAZA_RADIUS - 0.01, 0.055, isLow ? 8 : 10, ringSegs)
   );
-  const plazaCurb = new THREE.Mesh(plazaCurbGeo, isLow ? plazaStoneMatLow : plazaStoneMatHigh);
+  const plazaCurb = new THREE.Mesh(plazaCurbGeo, plazaStoneMat);
   plazaCurb.rotation.x = Math.PI / 2;
   plazaCurb.position.set(0, 0.055, 0);
   plazaCurb.receiveShadow = true;
@@ -415,15 +389,13 @@ export function buildWheelRig(
     wheelCenterY,
     0.065
   );
-  if (!isLow) {
-    addMergedPart(
-      staticBrassParts,
-      trackTemp(new THREE.TorusGeometry(wheelRadius + 0.048, 0.014, 8, ringSegs)),
-      0,
-      wheelCenterY,
-      0.155
-    );
-  }
+  addMergedPart(
+    staticBrassParts,
+    trackTemp(new THREE.TorusGeometry(wheelRadius + 0.048, 0.014, isLow ? 7 : 8, ringSegs)),
+    0,
+    wheelCenterY,
+    0.155
+  );
 
   // Rear solid walnut housing drum
   addMergedPart(
@@ -437,16 +409,13 @@ export function buildWheelRig(
     0
   );
 
-  // Handcrafted carved wood backplate: ultra-lean 2-draw-call version for Médio, sculpted version for Alto
+  // Handcrafted carved wood backplate + sculpted rear rosette (shared across Médio and Alto)
   const carvedBackTex = createCarvedWheelBackTexture(maxAnisotropy);
-  const carvedBackMatHigh = new THREE.MeshStandardMaterial({
+  const carvedBackMat = new THREE.MeshStandardMaterial({
     map: carvedBackTex,
     roughness: 0.64,
     metalness: 0.03,
     envMapIntensity: 0.35,
-  });
-  const carvedBackMatLow = new THREE.MeshLambertMaterial({
-    map: carvedBackTex,
   });
 
   const carvedCedarTex = createWoodTexture('#6b3b1f', '#3d1e0d', maxAnisotropy);
@@ -456,7 +425,7 @@ export function buildWheelRig(
     metalness: 0.03,
     envMapIntensity: 0.36,
   });
-  disposableMats.push(carvedBackMatHigh, carvedBackMatLow, carvedCedarMat);
+  disposableMats.push(carvedBackMat, carvedCedarMat);
 
   const rearCarvingGroup = new THREE.Group();
   rearCarvingGroup.name = 'Traseira_Madeira_Entalhada';
@@ -464,45 +433,13 @@ export function buildWheelRig(
   wheelAssembly.add(rearCarvingGroup);
 
   const rearBackplateGeo = trackGeo(new THREE.CircleGeometry(rimRadius - 0.02, ringSegs));
-  const rearBackplate = new THREE.Mesh(
-    rearBackplateGeo,
-    isLow ? carvedBackMatLow : carvedBackMatHigh
-  );
+  const rearBackplate = new THREE.Mesh(rearBackplateGeo, carvedBackMat);
   rearBackplate.rotation.y = Math.PI;
   rearBackplate.position.z = -0.223;
   rearBackplate.receiveShadow = !isLow;
   rearCarvingGroup.add(rearBackplate);
 
-  // Lightweight simple back moulding + hub cap for Médio
-  const rearSimpleGroup = new THREE.Group();
-  rearCarvingGroup.add(rearSimpleGroup);
-  const rearSimpleTrimParts: THREE.Mesh[] = [];
-  addMergedPart(
-    rearSimpleTrimParts,
-    trackTemp(new THREE.TorusGeometry(rimRadius - 0.03, 0.058, 8, ringSegs)),
-    0,
-    0,
-    -0.228
-  );
-  addMergedPart(
-    rearSimpleTrimParts,
-    trackTemp(new THREE.CylinderGeometry(0.45, 0.62, 0.09, 20)),
-    0,
-    0,
-    -0.255,
-    -Math.PI / 2,
-    0,
-    0
-  );
-  const rearSimpleTrimMesh = new THREE.Mesh(
-    trackGeo(mergeMeshBatch(rearSimpleTrimParts, true)),
-    initialWalnutMat
-  );
-  walnutMatRefs.push(rearSimpleTrimMesh);
-  rearSimpleGroup.add(rearSimpleTrimMesh);
-  rearSimpleGroup.visible = isLow;
-
-  // Detailed sculpted rear wood carving for Alto (merged to minimize draw calls)
+  // Sculpted rear wood carving (merged to minimize draw calls; shadow casting gated by tier)
   const rearDetailedGroup = new THREE.Group();
   rearCarvingGroup.add(rearDetailedGroup);
   const rearDetailedWalnutParts: THREE.Mesh[] = [];
@@ -570,7 +507,7 @@ export function buildWheelRig(
 
   const rosetteShape = new THREE.Shape();
   const petalCount = 8;
-  const petalSteps = isLow ? 32 : 56;
+  const petalSteps = isLow ? 40 : 56;
   for (let i = 0; i <= petalSteps; i++) {
     const t = (i / petalSteps) * Math.PI * 2;
     const r = 0.21 + 0.075 * Math.abs(Math.cos((t * petalCount) / 2));
@@ -683,14 +620,14 @@ export function buildWheelRig(
     rearDowelInst,
     rearDiamondInst
   );
-  rearDetailedGroup.visible = !isLow;
+  rearDetailedGroup.visible = true;
 
   // 3. GPU-Driven Carnival Marquee Bulbs + Brass Cup Sockets & Alternating Star Studs
-  // (No reflector torus rings & zero per-frame JS loop / bufferSubData upload!)
+  // (Zero per-frame JS loop / bufferSubData upload; subtle filament core shader for rich glass warmth!)
   const marqueeBulbs: MarqueeBulb[] = [];
-  const bulbCount = isLow ? 24 : 32;
+  const bulbCount = 32;
   const bulbGeo = trackGeo(
-    new THREE.SphereGeometry(0.076, isLow ? 8 : 12, isLow ? 6 : 8)
+    new THREE.SphereGeometry(0.076, isLow ? 10 : 12, isLow ? 7 : 8)
   );
   const socketGeo = trackGeo(
     new THREE.CylinderGeometry(0.088, 0.058, 0.068, isLow ? 8 : 10)
@@ -721,7 +658,7 @@ export function buildWheelRig(
     color: 0xffffff,
     fog: true,
   });
-  bulbInstMat.customProgramCacheKey = () => 'wheel-marquee-basic-gpu-v2';
+  bulbInstMat.customProgramCacheKey = () => 'wheel-marquee-basic-gpu-v3';
   bulbInstMat.onBeforeCompile = (shader) => {
     shader.uniforms.uMarqueeTime = uMarqueeTime;
     shader.uniforms.uMarqueeSpin = uMarqueeSpin;
@@ -733,7 +670,9 @@ uniform float uMarqueeTime;
 uniform float uMarqueeSpin;
 attribute vec3 aBulbColor;
 attribute float aBulbIdx;
-varying vec3 vBulbGlow;`
+varying vec3 vBulbGlow;
+varying float vBulbActive;
+varying float vBulbFacing;`
       )
       .replace(
         '#include <begin_vertex>',
@@ -745,18 +684,33 @@ float mqShimmer = 0.35 * sin(uMarqueeTime * 8.0 + aBulbIdx * 1.2);
 float mqThresh = mix(-0.1, -0.28, uMarqueeSpin);
 float mqActive = smoothstep(mqThresh - 0.08, mqThresh + 0.08, mqPhase);
 float mqIntensity = mix(1.05, 3.6 + mqShimmer * 1.2, mqActive);
-vBulbGlow = aBulbColor * mqIntensity;`
+vBulbGlow = aBulbColor * mqIntensity;
+vBulbActive = mqActive;`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+vec3 bulbObjNormal = normalize( normal );
+#ifdef USE_INSTANCING
+  bulbObjNormal = mat3( instanceMatrix ) * bulbObjNormal;
+#endif
+vec3 bulbViewNormal = normalize( normalMatrix * bulbObjNormal );
+vec3 bulbViewDir = normalize( -mvPosition.xyz );
+vBulbFacing = clamp( dot( bulbViewNormal, bulbViewDir ), 0.0, 1.0 );`
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-varying vec3 vBulbGlow;`
+varying vec3 vBulbGlow;
+varying float vBulbActive;
+varying float vBulbFacing;`
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-diffuseColor.rgb = vBulbGlow;`
+float bulbFilament = pow(vBulbFacing, 1.65);
+diffuseColor.rgb = mix(vBulbGlow * 0.88, vBulbGlow * 1.4 + vec3(0.45, 0.38, 0.24) * vBulbActive, bulbFilament);`
       );
   };
   disposableMats.push(bulbInstMat);
@@ -846,9 +800,9 @@ diffuseColor.rgb = vBulbGlow;`
   );
 
   // Evergreen pine boughs & holly berries crowning the top arch
-  const foliageCountPerSide = isLow ? 4 : 6;
-  const foliageGeo = trackGeo(new THREE.SphereGeometry(0.125, isLow ? 7 : 12, isLow ? 6 : 10));
-  const berryGeo = trackTemp(new THREE.SphereGeometry(0.05, isLow ? 6 : 10, isLow ? 5 : 8));
+  const foliageCountPerSide = 6;
+  const foliageGeo = trackGeo(new THREE.SphereGeometry(0.125, isLow ? 9 : 12, isLow ? 7 : 10));
+  const berryGeo = trackTemp(new THREE.SphereGeometry(0.05, isLow ? 7 : 10, isLow ? 6 : 8));
   const foliageInst = new THREE.InstancedMesh(
     foliageGeo,
     initialPineMat,
@@ -858,7 +812,7 @@ diffuseColor.rgb = vBulbGlow;`
   let folIdx = 0;
   for (const side of [-1, 1]) {
     for (let k = 0; k < foliageCountPerSide; k++) {
-      const frac = foliageCountPerSide === 4 ? k * 0.125 : k * 0.08;
+      const frac = k * 0.08;
       const a = Math.PI / 2 - side * (0.13 + frac);
       const gx = Math.cos(a) * (rimRadius + 0.12);
       const gy = wheelCenterY + Math.sin(a) * (rimRadius + 0.12);
@@ -868,7 +822,7 @@ diffuseColor.rgb = vBulbGlow;`
       instDummy.updateMatrix();
       foliageInst.setMatrixAt(folIdx++, instDummy.matrix);
 
-      if (k === 1 || k === (foliageCountPerSide === 4 ? 2 : 3)) {
+      if (k === 1 || k === 3) {
         addMergedPart(staticRedParts, berryGeo, gx + side * 0.03, gy + 0.035, 0.13);
       }
     }
@@ -892,15 +846,15 @@ diffuseColor.rgb = vBulbGlow;`
   wheelDiscGroup.add(discBack);
 
   let wheelFaceTex = createWheelFaceTexture(slices, maxAnisotropy);
-  const faceMatHigh = new THREE.MeshStandardMaterial({
+  const faceMat = new THREE.MeshStandardMaterial({
     map: wheelFaceTex,
-    color: 0xe6e6e6,
-    roughness: 0.44,
-    metalness: 0.03,
-    envMapIntensity: 0.25,
+    color: 0xe8e8e8,
+    roughness: 0.42,
+    metalness: 0.04,
+    envMapIntensity: 0.28,
   });
-  faceMatHigh.customProgramCacheKey = () => 'wheel-face-selflit-pbr-v2';
-  faceMatHigh.onBeforeCompile = (shader) => {
+  faceMat.customProgramCacheKey = () => 'wheel-face-selflit-pbr-v2';
+  faceMat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <map_fragment>',
@@ -915,32 +869,10 @@ diffuseColor.rgb = vBulbGlow;`
 totalEmissiveRadiance += diffuseColor.rgb * 0.34;`
       );
   };
-
-  // Médio: single-sample Lambert with crisp mip-bias + balanced self-illumination for high text contrast
-  const faceMatLow = new THREE.MeshLambertMaterial({
-    map: wheelFaceTex,
-    color: 0xd8d8d8,
-  });
-  faceMatLow.customProgramCacheKey = () => 'wheel-face-selflit-lambert-v2';
-  faceMatLow.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <map_fragment>',
-        `#ifdef USE_MAP
-  vec4 sampledDiffuseColor = texture2D( map, vMapUv, -0.4 );
-  diffuseColor *= sampledDiffuseColor;
-#endif`
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * 0.36;`
-      );
-  };
-  disposableMats.push(faceMatHigh, faceMatLow);
+  disposableMats.push(faceMat);
 
   const faceGeo = trackGeo(new THREE.CircleGeometry(wheelRadius - 0.02, ringSegs));
-  const faceMesh = new THREE.Mesh(faceGeo, isLow ? faceMatLow : faceMatHigh);
+  const faceMesh = new THREE.Mesh(faceGeo, faceMat);
   faceMesh.position.z = 0.088;
   faceMesh.receiveShadow = !isLow;
   wheelDiscGroup.add(faceMesh);
@@ -966,14 +898,13 @@ totalEmissiveRadiance += diffuseColor.rgb * 0.36;`
     new THREE.Vector2(0.032, 0.104),
     new THREE.Vector2(0.0, 0.118),
   ];
-  const pinGeo = trackGeo(new THREE.LatheGeometry(acornProfile, isLow ? 9 : 14));
+  const pinGeo = trackGeo(new THREE.LatheGeometry(acornProfile, isLow ? 10 : 14));
   const spokeGeo = trackGeo(
     new THREE.CylinderGeometry(0.015, 0.015, wheelRadius - 0.68, isLow ? 5 : 6)
   );
   let activePinInst: THREE.InstancedMesh | null = null;
   let activeSpokeInst: THREE.InstancedMesh | null = null;
   let currentLowShadowMode = isLow;
-  let currentQualityLowMode = isLow;
 
   const rebuildPins = (count: number) => {
     if (activePinInst) {
@@ -987,10 +918,9 @@ totalEmissiveRadiance += diffuseColor.rgb * 0.36;`
       activeSpokeInst = null;
     }
     const n = Math.max(1, count);
-    const activePinMat: THREE.Material = currentQualityLowMode ? wheelGoldMatLow : mats.brass;
-    const pinInst = new THREE.InstancedMesh(pinGeo, activePinMat, n);
+    const pinInst = new THREE.InstancedMesh(pinGeo, mats.brass, n);
     pinInst.castShadow = !currentLowShadowMode;
-    const spokeInst = new THREE.InstancedMesh(spokeGeo, activePinMat, n);
+    const spokeInst = new THREE.InstancedMesh(spokeGeo, mats.brass, n);
     for (let i = 0; i < n; i++) {
       const ang = Math.PI / 2 - (i / n) * Math.PI * 2;
       const px = Math.cos(ang) * (wheelRadius - 0.14);
@@ -1043,18 +973,16 @@ totalEmissiveRadiance += diffuseColor.rgb * 0.36;`
     0,
     0
   );
-  if (!isLow) {
-    const hubBeadGeo = trackTemp(new THREE.SphereGeometry(0.024, 10, 8));
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      addMergedPart(
-        staticBrassParts,
-        hubBeadGeo,
-        Math.cos(a) * 0.59,
-        wheelCenterY + Math.sin(a) * 0.59,
-        0.278
-      );
-    }
+  const hubBeadGeo = trackTemp(new THREE.SphereGeometry(0.024, isLow ? 7 : 10, isLow ? 6 : 8));
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    addMergedPart(
+      staticBrassParts,
+      hubBeadGeo,
+      Math.cos(a) * 0.59,
+      wheelCenterY + Math.sin(a) * 0.59,
+      0.278
+    );
   }
   addMergedPart(
     staticBrassParts,
@@ -1140,11 +1068,14 @@ totalEmissiveRadiance += diffuseColor.rgb * 0.18;`
       );
   };
 
-  const hubFaceMatLow = new THREE.MeshLambertMaterial({
+  const hubFaceMatLow = new THREE.MeshStandardMaterial({
     map: hubTex,
-    color: 0xe6e6e6,
+    color: 0xf4f4f4,
+    roughness: 0.16,
+    metalness: 0.14,
+    envMapIntensity: 0.88,
   });
-  hubFaceMatLow.customProgramCacheKey = () => 'wheel-hub-selflit-lambert-v2';
+  hubFaceMatLow.customProgramCacheKey = () => 'wheel-hub-selflit-std-v2';
   hubFaceMatLow.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -1157,7 +1088,7 @@ totalEmissiveRadiance += diffuseColor.rgb * 0.18;`
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * 0.24;`
+totalEmissiveRadiance += diffuseColor.rgb * 0.2;`
       );
   };
   disposableMats.push(hubFaceMatHigh, hubFaceMatLow);
@@ -1236,10 +1167,8 @@ totalEmissiveRadiance += diffuseColor.rgb * 0.24;`
   const updateSlices = (nextSlices: WheelSlice[], maxAniso: number) => {
     const oldTex = wheelFaceTex;
     wheelFaceTex = createWheelFaceTexture(nextSlices, maxAniso);
-    faceMatHigh.map = wheelFaceTex;
-    faceMatLow.map = wheelFaceTex;
-    faceMatHigh.needsUpdate = true;
-    faceMatLow.needsUpdate = true;
+    faceMat.map = wheelFaceTex;
+    faceMat.needsUpdate = true;
     oldTex.dispose();
     rebuildPins(nextSlices.length);
   };
@@ -1276,30 +1205,7 @@ totalEmissiveRadiance += diffuseColor.rgb * 0.24;`
   };
 
   const setQualityTier = (lowMode: boolean, maxAniso: number) => {
-    currentQualityLowMode = lowMode;
-    const nextWalnut: THREE.Material = lowMode ? wheelWalnutMatLow : mats.walnut;
-    const nextBrass: THREE.Material = lowMode ? wheelGoldMatLow : mats.brass;
-    const nextRed: THREE.Material = lowMode ? wheelRedMatLow : mats.festiveRed;
-    const nextPine: THREE.Material = lowMode ? wheelPineMatLow : mats.pineGreen;
-
-    for (let i = 0; i < walnutMatRefs.length; i++) walnutMatRefs[i].material = nextWalnut;
-    for (let i = 0; i < brassMatRefs.length; i++) brassMatRefs[i].material = nextBrass;
-    for (let i = 0; i < redMatRefs.length; i++) redMatRefs[i].material = nextRed;
-    for (let i = 0; i < pineMatRefs.length; i++) pineMatRefs[i].material = nextPine;
-    rearDowelInst.material = nextWalnut;
-    rearDiamondInst.material = nextWalnut;
-    if (activePinInst) activePinInst.material = nextBrass;
-    if (activeSpokeInst) activeSpokeInst.material = nextBrass;
-
-    plazaBase.material = lowMode ? plazaStoneMatLow : plazaStoneMatHigh;
-    plazaCurb.material = lowMode ? plazaStoneMatLow : plazaStoneMatHigh;
-    plazaSurface.material = lowMode ? plazaFloorMatLow : plazaFloorMatHigh;
-    faceMesh.material = lowMode ? faceMatLow : faceMatHigh;
     hubMesh.material = lowMode ? hubFaceMatLow : hubFaceMatHigh;
-    rearBackplate.material = lowMode ? carvedBackMatLow : carvedBackMatHigh;
-
-    rearSimpleGroup.visible = lowMode;
-    rearDetailedGroup.visible = !lowMode;
 
     const aniso = Math.max(1, maxAniso);
     if (wheelFaceTex.anisotropy !== aniso) {

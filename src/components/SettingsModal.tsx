@@ -2,13 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Check,
-  Eye,
-  EyeOff,
   Gamepad2,
   Gauge,
   Globe,
   Home,
-  Layers,
   Maximize,
   Minimize,
   Music,
@@ -21,32 +18,21 @@ import {
   Volume2,
   VolumeX,
   X,
-  Zap,
 } from 'lucide-react';
-import {
-  FESTIVE_PALETTE,
-  RoletaFpsLimit,
-  SCENE_MODEL_SECTIONS,
-  SceneModelId,
-  SceneModelVisibility,
-  WheelSlice,
-} from '../types/roleta';
+import { FESTIVE_PALETTE, WheelSlice } from '../types/roleta';
 import { RoletaCameraMode, RoletaQualityMode } from '../three/RoletaViewport';
 
-export type SettingsTab = 'geral' | 'premios' | 'modelos' | 'controles';
+export type SettingsTab = 'geral' | 'premios' | 'controles';
 
 export interface SettingsModalProps {
   open: boolean;
   activeTab?: SettingsTab;
   onChangeTab?: (tab: SettingsTab) => void;
-  onSetSectionModelsVisible?: (sectionTitle: string, visible: boolean) => void;
   cameraMode: RoletaCameraMode;
   onToggleDomeView: () => void;
   qualityMode: RoletaQualityMode;
   recommendedQuality: RoletaQualityMode;
   onChangeQualityMode: (mode: RoletaQualityMode) => void;
-  fpsLimit: RoletaFpsLimit;
-  onChangeFpsLimit: (limit: RoletaFpsLimit) => void;
   showFpsMeter: boolean;
   currentFps: number;
   onToggleFpsMeter: (next: boolean) => void;
@@ -61,9 +47,6 @@ export interface SettingsModalProps {
   onToggleFullscreen: () => void;
   slices: WheelSlice[];
   removeSortedItem: boolean;
-  modelVisibility: SceneModelVisibility;
-  onToggleModelVisibility: (id: SceneModelId) => void;
-  onSetAllModelsVisible: (visible: boolean) => void;
   onClose: () => void;
   onUpdateSlices: (next: WheelSlice[]) => void;
   onRestoreDefaults: () => void;
@@ -204,8 +187,6 @@ export function SettingsModal({
   qualityMode,
   recommendedQuality,
   onChangeQualityMode,
-  fpsLimit = 'unlimited',
-  onChangeFpsLimit,
   showFpsMeter,
   currentFps,
   onToggleFpsMeter,
@@ -220,12 +201,8 @@ export function SettingsModal({
   onToggleFullscreen,
   slices,
   removeSortedItem,
-  modelVisibility,
   activeTab: controlledActiveTab,
   onChangeTab,
-  onSetSectionModelsVisible,
-  onToggleModelVisibility,
-  onSetAllModelsVisible,
   onClose,
   onUpdateSlices,
   onRestoreDefaults,
@@ -396,11 +373,6 @@ export function SettingsModal({
       desc: 'Expande ou restaura o tamanho da cena na tela.',
     },
     {
-      label: 'Modelos 3D (ativar / desativar)',
-      keys: 'B',
-      desc: 'Abre diretamente o painel de modelos 3D para ativar ou desativar elementos e categorias da cena.',
-    },
-    {
       label: 'Configurações',
       keys: 'C / Esc',
       desc: 'Abre ou fecha este menu a qualquer momento.',
@@ -408,15 +380,6 @@ export function SettingsModal({
   ];
 
   const idealQualityLabel = recommendedQuality === 'medium' ? 'Médio' : 'Alto';
-  const totalModelCount = SCENE_MODEL_SECTIONS.reduce(
-    (sum, section) => sum + section.items.length,
-    0
-  );
-  const activeModelCount = SCENE_MODEL_SECTIONS.reduce(
-    (sum, section) =>
-      sum + section.items.filter((item) => modelVisibility[item.id]).length,
-    0
-  );
 
   return (
     <div
@@ -495,14 +458,13 @@ export function SettingsModal({
             <div
               role="tablist"
               aria-label="Seções do menu"
-              className="grid grid-cols-4 gap-1 sm:gap-1.5 rounded-full border border-amber-300/35 bg-gradient-to-b from-[#1f130c]/92 via-[#0e1b24]/94 to-[#070f16]/96 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(254,240,138,0.18)]"
+              className="grid grid-cols-3 gap-1 sm:gap-1.5 rounded-full border border-amber-300/35 bg-gradient-to-b from-[#1f130c]/92 via-[#0e1b24]/94 to-[#070f16]/96 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(254,240,138,0.18)]"
             >
               {[
                 { id: 'premios' as const, label: 'Prêmios', count: slices.length, Icon: Trophy },
-                { id: 'modelos' as const, label: 'Modelos 3D', shortcut: 'B', Icon: Layers },
                 { id: 'geral' as const, label: 'Ajustes', Icon: SlidersHorizontal },
                 { id: 'controles' as const, label: 'Controles', Icon: Gamepad2 },
-              ].map(({ id, label, count, shortcut, Icon }) => {
+              ].map(({ id, label, count, Icon }) => {
                 const isActive = activeTab === id;
                 return (
                   <button
@@ -540,11 +502,6 @@ export function SettingsModal({
                         {typeof count === 'number' && (
                           <span className="font-mono text-[10px] sm:text-xs tabular-nums opacity-85">
                             ({count})
-                          </span>
-                        )}
-                        {shortcut && (
-                          <span className="hidden sm:inline-flex items-center justify-center rounded-[3px] border border-amber-300/40 bg-black/45 px-1 py-0.2 font-mono text-[9px] font-bold text-amber-200/90 leading-none shadow-[inset_0_1px_0_rgba(254,240,138,0.2)]">
-                            {shortcut}
                           </span>
                         )}
                       </span>
@@ -717,135 +674,6 @@ export function SettingsModal({
                         }`}
                       >
                         Alto{recommendedQuality === 'high' ? ' *' : ''}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* FPS Limit Selector */}
-                <div
-                  {...tipHandlers(
-                    'Limite de FPS',
-                    'Ilimitado (sem limite) permite que a taxa de quadros atinja o máximo que sua GPU suportar, sem travar em 60 FPS. Você também pode sincronizar com o monitor ou limitar para economizar energia.'
-                  )}
-                  className="flex flex-col gap-2.5 py-3 rounded-lg transition-colors hover:bg-amber-200/[0.03]"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <BrassMedallionIcon tone={fpsLimit === 'unlimited' ? 'emerald' : 'slate'}>
-                        <Zap
-                          className={`h-4 w-4 ${fpsLimit === 'unlimited' ? 'text-emerald-100' : 'text-amber-200'}`}
-                        />
-                      </BrassMedallionIcon>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-amber-50">Limite de FPS</span>
-                        {fpsLimit === 'unlimited' ? (
-                          <span className="rounded-full border border-emerald-400/40 bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold tracking-wider text-emerald-300 uppercase shadow-[0_0_8px_rgba(52,211,153,0.25)]">
-                            Sem limite
-                          </span>
-                        ) : (
-                          <span className="rounded-[5px] border border-amber-300/40 bg-gradient-to-b from-[#332210] to-[#100a03] px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-amber-200">
-                            {fpsLimit === 'vsync' ? 'VSync' : `${fpsLimit} FPS`}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 rounded-2xl sm:rounded-full border border-amber-300/35 bg-gradient-to-b from-[#1a110b]/90 to-[#08121a]/95 p-1 shrink-0 shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)]">
-                    <button
-                      type="button"
-                      onClick={() => onChangeFpsLimit?.('unlimited')}
-                      className={`col-span-2 sm:col-span-1 rounded-full transition-colors cursor-pointer ${
-                        fpsLimit === 'unlimited'
-                          ? 'bg-gradient-to-b from-[#fef08a] via-[#d97706] to-[#78350f] p-[1px]'
-                          : 'p-[1px]'
-                      }`}
-                    >
-                      <span
-                        className={`block rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap text-center ${
-                          fpsLimit === 'unlimited'
-                            ? 'bg-gradient-to-b from-[#14532d] to-[#052e16] text-emerald-100 shadow-[0_0_10px_rgba(34,197,94,0.3)]'
-                            : 'text-slate-300 hover:text-amber-100'
-                        }`}
-                      >
-                        Sem limite
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeFpsLimit?.('vsync')}
-                      className={`rounded-full transition-colors cursor-pointer ${
-                        fpsLimit === 'vsync'
-                          ? 'bg-gradient-to-b from-[#fef08a] via-[#d97706] to-[#78350f] p-[1px]'
-                          : 'p-[1px]'
-                      }`}
-                    >
-                      <span
-                        className={`block rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-center ${
-                          fpsLimit === 'vsync'
-                            ? 'bg-gradient-to-b from-[#1e4659] to-[#0a1d28] text-amber-100'
-                            : 'text-slate-300 hover:text-amber-100'
-                        }`}
-                      >
-                        VSync
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeFpsLimit?.('144')}
-                      className={`rounded-full transition-colors cursor-pointer ${
-                        fpsLimit === '144'
-                          ? 'bg-gradient-to-b from-[#fef08a] via-[#d97706] to-[#78350f] p-[1px]'
-                          : 'p-[1px]'
-                      }`}
-                    >
-                      <span
-                        className={`block rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap text-center ${
-                          fpsLimit === '144'
-                            ? 'bg-gradient-to-b from-[#1e4659] to-[#0a1d28] text-amber-100'
-                            : 'text-slate-300 hover:text-amber-100'
-                        }`}
-                      >
-                        144
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeFpsLimit?.('120')}
-                      className={`rounded-full transition-colors cursor-pointer ${
-                        fpsLimit === '120'
-                          ? 'bg-gradient-to-b from-[#fef08a] via-[#d97706] to-[#78350f] p-[1px]'
-                          : 'p-[1px]'
-                      }`}
-                    >
-                      <span
-                        className={`block rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap text-center ${
-                          fpsLimit === '120'
-                            ? 'bg-gradient-to-b from-[#1e4659] to-[#0a1d28] text-amber-100'
-                            : 'text-slate-300 hover:text-amber-100'
-                        }`}
-                      >
-                        120
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeFpsLimit?.('60')}
-                      className={`rounded-full transition-colors cursor-pointer ${
-                        fpsLimit === '60'
-                          ? 'bg-gradient-to-b from-[#fef08a] via-[#d97706] to-[#78350f] p-[1px]'
-                          : 'p-[1px]'
-                      }`}
-                    >
-                      <span
-                        className={`block rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap text-center ${
-                          fpsLimit === '60'
-                            ? 'bg-gradient-to-b from-[#1e4659] to-[#0a1d28] text-amber-100'
-                            : 'text-slate-300 hover:text-amber-100'
-                        }`}
-                      >
-                        60
                       </span>
                     </button>
                   </div>
@@ -1107,139 +935,6 @@ export function SettingsModal({
                     <span>Restaurar padrão</span>
                   </button>
                 </div>
-              </div>
-            )}
-
-            {/* ============================================================== */}
-            {/* TAB 2B: MODELOS 3D                                             */}
-            {/* ============================================================== */}
-            {activeTab === 'modelos' && (
-              <div className="space-y-5">
-                {/* Summary & Quick Bulk Controls */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-200/12">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-[5px] border border-amber-300/45 bg-gradient-to-b from-[#332210] via-[#1c1207] to-[#100a03] px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-amber-100 shadow-[inset_0_1px_0_rgba(254,240,138,0.2)]">
-                      {activeModelCount}/{totalModelCount}
-                    </span>
-                    <span className="text-xs sm:text-sm font-medium text-slate-200">
-                      Modelos ativos na cena
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={activeModelCount === totalModelCount}
-                      onClick={() => onSetAllModelsVisible(true)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-gradient-to-b from-[#165e43]/85 to-[#08291c]/90 px-3 py-1 text-xs font-semibold text-amber-50 transition-opacity hover:brightness-110 disabled:opacity-35 whitespace-nowrap cursor-pointer"
-                    >
-                      <Eye className="h-3.5 w-3.5 text-emerald-200" />
-                      <span>Ativar todos</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={activeModelCount === 0}
-                      onClick={() => onSetAllModelsVisible(false)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-gradient-to-b from-[#23160d]/90 to-[#0e1419]/95 px-3 py-1 text-xs font-semibold text-amber-100/90 transition-opacity hover:border-amber-300/55 disabled:opacity-35 whitespace-nowrap cursor-pointer"
-                    >
-                      <EyeOff className="h-3.5 w-3.5 text-amber-200/80" />
-                      <span>Ocultar todos</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Grouped 3D Model Sections */}
-                {SCENE_MODEL_SECTIONS.map((section, sectionIdx) => {
-                  const sectionActive = section.items.filter(
-                    (item) => modelVisibility[item.id]
-                  ).length;
-                  return (
-                    <div
-                      key={section.title}
-                      className={sectionIdx > 0 ? 'pt-3 border-t border-amber-200/12' : ''}
-                    >
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-200/90">
-                            {section.title}
-                          </h3>
-                          <span className="font-mono text-[11px] font-semibold tabular-nums text-amber-200/65">
-                            {sectionActive}/{section.items.length}
-                          </span>
-                        </div>
-
-                        {/* Direct Category Enable / Disable Action Buttons */}
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={sectionActive === section.items.length}
-                            onClick={() => onSetSectionModelsVisible?.(section.title, true)}
-                            className="inline-flex items-center gap-1 rounded-md border border-amber-300/35 bg-gradient-to-b from-[#165e43]/80 to-[#08291c]/90 px-2 py-0.5 text-[11px] font-semibold text-emerald-100 transition-all hover:brightness-110 active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                            title={`Habilitar todos os modelos de ${section.title}`}
-                          >
-                            <Eye className="h-3 w-3 text-emerald-300" />
-                            <span>Habilitar</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={sectionActive === 0}
-                            onClick={() => onSetSectionModelsVisible?.(section.title, false)}
-                            className="inline-flex items-center gap-1 rounded-md border border-amber-300/25 bg-gradient-to-b from-[#23160d]/85 to-[#0e1419]/95 px-2 py-0.5 text-[11px] font-semibold text-amber-200/80 transition-all hover:border-amber-300/45 active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                            title={`Desabilitar todos os modelos de ${section.title}`}
-                          >
-                            <EyeOff className="h-3 w-3 text-amber-300/70" />
-                            <span>Desabilitar</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="divide-y divide-amber-200/10">
-                        {section.items.map((item) => {
-                          const enabled = modelVisibility[item.id];
-                          const isSubMuted =
-                            item.id === 'pineLights' && !modelVisibility.pines;
-                          return (
-                            <div
-                              key={item.id}
-                              {...tipHandlers(item.label, item.description)}
-                              className="flex items-center justify-between gap-3 py-2.5 rounded-lg transition-colors hover:bg-amber-200/[0.03]"
-                            >
-                              <div className="min-w-0 pr-2">
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    aria-hidden="true"
-                                    className={`h-2 w-2 shrink-0 rounded-full ${
-                                      enabled && !isSubMuted
-                                        ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]'
-                                        : 'bg-slate-600'
-                                    }`}
-                                  />
-                                  <span
-                                    className={`text-xs sm:text-sm font-semibold truncate ${
-                                      enabled ? 'text-amber-50' : 'text-slate-400'
-                                    }`}
-                                  >
-                                    {item.label}
-                                  </span>
-                                </div>
-                                <p className="mt-0.5 pl-4 text-[11px] leading-snug text-slate-400/90">
-                                  {isSubMuted
-                                    ? 'Requer Pinheiros ativado para aparecer.'
-                                    : item.description}
-                                </p>
-                              </div>
-                              <BrassSwitch
-                                checked={enabled}
-                                label={`${enabled ? 'Desativar' : 'Ativar'} ${item.label}`}
-                                onToggle={() => onToggleModelVisibility(item.id)}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             )}
 

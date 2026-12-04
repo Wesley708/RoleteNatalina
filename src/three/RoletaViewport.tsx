@@ -95,7 +95,6 @@ import {
 
 export type RoletaCameraMode = 'firstPerson' | 'outside';
 export type RoletaQualityMode = 'medium' | 'high';
-export type RoletaFpsLimit = 'unlimited' | 'vsync' | '144' | '120' | '60';
 
 export interface HardwareCapabilities {
   isSoftwareGl: boolean;
@@ -397,8 +396,67 @@ export interface RoletaViewportHandle {
   requestPointerLock: () => void;
   exportGlb: () => Promise<void>;
   exportPng: () => void;
-  setFpsLimit: (limit: RoletaFpsLimit) => void;
 }
+
+export type VisualActorKind = 'bunny' | 'fox' | 'owl' | 'reindeer' | 'elf' | 'snowman';
+
+export type VisualToastInfo =
+  | {
+      kind: 'pickup';
+      item: VillagePickupItem;
+      targets: VisualActorKind[];
+    }
+  | {
+      kind: 'loved';
+      target: VisualActorKind;
+      item: VillagePickupItem;
+      trustLevel?: number;
+    }
+  | {
+      kind: 'rejected';
+      target: VisualActorKind;
+      preferred: VillagePickupItem[];
+    }
+  | {
+      kind: 'pet';
+      target: 'bunny' | 'fox';
+    }
+  | {
+      kind: 'warm';
+      done?: boolean;
+    }
+  | {
+      kind: 'stowed';
+    };
+
+export type HoverTargetInfo =
+  | { kind: 'pickup'; item: VillagePickupItem }
+  | { kind: 'give'; target: VisualActorKind; item: VillagePickupItem }
+  | { kind: 'mount' }
+  | { kind: 'dismount' }
+  | { kind: 'pet'; target: 'bunny' | 'fox' }
+  | { kind: 'talk'; target: 'elf' | 'owl' | 'snowman' }
+  | { kind: 'telescope' }
+  | { kind: 'campfire'; active?: boolean }
+  | { kind: 'bench'; sitting?: boolean };
+
+export const ITEM_LOVED_BY: Record<VillagePickupItem, VisualActorKind[]> = {
+  carrot: ['bunny', 'reindeer', 'snowman'],
+  apple: ['bunny', 'fox', 'owl', 'reindeer', 'elf'],
+  fish: ['fox', 'owl'],
+  cookie: ['elf', 'fox'],
+  candycane: ['elf', 'reindeer'],
+  gift: ['elf'],
+};
+
+export const ACTOR_PREFERRED_ITEMS: Record<VisualActorKind, VillagePickupItem[]> = {
+  bunny: ['carrot', 'apple'],
+  fox: ['fish', 'cookie', 'apple'],
+  owl: ['fish', 'apple'],
+  reindeer: ['carrot', 'apple', 'candycane'],
+  elf: ['cookie', 'candycane', 'gift', 'apple'],
+  snowman: ['carrot'],
+};
 
 export interface ReindeerPromptInfo {
   nearbyName: string | null;
@@ -426,8 +484,8 @@ export interface ReindeerPromptInfo {
   telescopePitchNorm: number;
   telescopeZoom?: number;
   telescopeZoomPulse?: number;
-  hoverHint: string | null;
-  feedToast: string | null;
+  hoverTarget: HoverTargetInfo | null;
+  visualToast: VisualToastInfo | null;
 }
 
 interface RoletaViewportProps {
@@ -435,7 +493,6 @@ interface RoletaViewportProps {
   winner?: WheelSlice | null;
   cameraMode?: RoletaCameraMode;
   qualityMode?: RoletaQualityMode;
-  fpsLimit?: RoletaFpsLimit;
   lookSensitivity?: number;
   uiBlocked?: boolean;
   onSpinStart: () => void;
@@ -524,7 +581,6 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       winner = null,
       cameraMode = 'outside',
       qualityMode = 'medium',
-      fpsLimit = 'unlimited',
       lookSensitivity = 1.0,
       uiBlocked = false,
       onSpinStart,
@@ -550,7 +606,6 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
     const winnerRef = useRef<WheelSlice | null>(winner);
     const cameraModeRef = useRef<RoletaCameraMode>(cameraMode);
     const qualityModeRef = useRef<RoletaQualityMode>(qualityMode);
-    const fpsLimitRef = useRef<RoletaFpsLimit>(fpsLimit);
     const lookSensitivityRef = useRef<number>(lookSensitivity);
     const uiBlockedRef = useRef<boolean>(uiBlocked);
     const showFpsRef = useRef<boolean>(showFps);
@@ -571,7 +626,6 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
     winnerRef.current = winner;
     cameraModeRef.current = cameraMode;
     qualityModeRef.current = qualityMode;
-    fpsLimitRef.current = fpsLimit;
     lookSensitivityRef.current = lookSensitivity;
     uiBlockedRef.current = uiBlocked;
     showFpsRef.current = showFps;
@@ -592,7 +646,6 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       spin: () => void;
       setCameraMode: (mode: RoletaCameraMode) => void;
       setQualityMode: (mode: RoletaQualityMode) => void;
-      setFpsLimit: (limit: RoletaFpsLimit) => void;
       setLookSensitivity: (sens: number) => void;
       setUiBlocked: (blocked: boolean) => void;
       setModelVisibility: (next: SceneModelVisibility) => void;
@@ -637,7 +690,6 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
         if (actionsRef.current) await actionsRef.current.exportGlb();
       },
       exportPng: () => actionsRef.current?.exportPng(),
-      setFpsLimit: (limit) => actionsRef.current?.setFpsLimit(limit),
     }));
 
     useEffect(() => {
@@ -655,10 +707,6 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
     useEffect(() => {
       actionsRef.current?.setQualityMode(qualityMode);
     }, [qualityMode]);
-
-    useEffect(() => {
-      actionsRef.current?.setFpsLimit(fpsLimit);
-    }, [fpsLimit]);
 
     useEffect(() => {
       actionsRef.current?.setLookSensitivity(lookSensitivity);
@@ -782,6 +830,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
         contextLost = false;
         setWebglError(null);
         lastTime = performance.now();
+        nextFrameDue = lastTime;
         if (!disposed) {
           scheduleNextFrame();
         }
@@ -1590,9 +1639,8 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       const elfEastGuideZ = 9.75;
       const elfEastGuideY = groundHeightAt(elfEastGuideX, elfEastGuideZ);
       const elfEastGuide = createElf(sharedMats, {
-        withBeard: false,
+        withBeard: true,
         hatGreen: true,
-        hairTone: 'blonde',
         eyeTone: 'hazel',
         coatStyle: 'classic',
         wavePose: true,
@@ -1723,9 +1771,8 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       const behindWheelZ = -1.6;
       const behindWheelY = groundHeightAt(behindWheelX, behindWheelZ);
       const elfBehindWheel = createElf(sharedMats, {
-        withBeard: false,
+        withBeard: true,
         hatGreen: false,
-        hairTone: 'chestnut',
         eyeTone: 'hazel',
         coatStyle: 'classic',
       });
@@ -2128,9 +2175,8 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       const loaderZ = -4.15;
       const loaderY = groundHeightAt(loaderX, loaderZ);
       const elfSleighLoader = createElf(sharedMats, {
-        withBeard: false,
+        withBeard: true,
         hatGreen: false,
-        hairTone: 'chestnut',
         eyeTone: 'hazel',
         coatStyle: 'berry',
       });
@@ -4382,31 +4428,213 @@ uniform float uWhipZ;${extraVertAttr}`
       tipTexture.colorSpace = THREE.SRGBColorSpace;
       extraTextures.push(tipTexture);
 
-      const renderTipCanvas = (icon: string, title: string, text: string) => {
+      const drawBubbleMiniItem = (
+        ctx: CanvasRenderingContext2D,
+        kind: VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note',
+        cx: number,
+        cy: number,
+        r: number
+      ) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (kind === 'heart') {
+          ctx.beginPath();
+          ctx.moveTo(0, r * 0.65);
+          ctx.bezierCurveTo(-r * 1.15, -r * 0.05, -r * 0.65, -r * 0.95, 0, -r * 0.32);
+          ctx.bezierCurveTo(r * 0.65, -r * 0.95, r * 1.15, -r * 0.05, 0, r * 0.65);
+          ctx.closePath();
+          ctx.fillStyle = '#f43f5e';
+          ctx.fill();
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        } else if (kind === 'star') {
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const ang = (i * Math.PI) / 5 - Math.PI / 2;
+            const rad = i % 2 === 0 ? r * 0.9 : r * 0.42;
+            const px = Math.cos(ang) * rad;
+            const py = Math.sin(ang) * rad;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#fbbf24';
+          ctx.fill();
+          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        } else if (kind === 'moon') {
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.78, -Math.PI * 0.35, Math.PI * 0.85, false);
+          ctx.arc(r * 0.34, -r * 0.14, r * 0.62, Math.PI * 0.72, -Math.PI * 0.42, true);
+          ctx.closePath();
+          ctx.fillStyle = '#fde047';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        } else if (kind === 'snowflake') {
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          for (let i = 0; i < 3; i++) {
+            ctx.save();
+            ctx.rotate((i * Math.PI) / 3);
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.8, 0);
+            ctx.lineTo(r * 0.8, 0);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+        } else if (kind === 'note') {
+          ctx.fillStyle = '#0ea5e9';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(-r * 0.22, r * 0.36, r * 0.28, r * 0.2, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(r * 0.02, r * 0.32);
+          ctx.lineTo(r * 0.02, -r * 0.58);
+          ctx.lineTo(r * 0.48, -r * 0.4);
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = '#0ea5e9';
+          ctx.stroke();
+        } else if (kind === 'carrot') {
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.45, -r * 0.25);
+          ctx.lineTo(r * 0.72, r * 0.45);
+          ctx.lineTo(-r * 0.15, r * 0.45);
+          ctx.closePath();
+          ctx.fillStyle = '#f97316';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.35, -r * 0.1);
+          ctx.lineTo(-r * 0.78, -r * 0.55);
+          ctx.moveTo(-r * 0.25, -r * 0.15);
+          ctx.lineTo(-r * 0.32, -r * 0.78);
+          ctx.strokeStyle = '#16a34a';
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        } else if (kind === 'apple') {
+          ctx.beginPath();
+          ctx.arc(-r * 0.14, r * 0.08, r * 0.52, 0, Math.PI * 2);
+          ctx.arc(r * 0.14, r * 0.08, r * 0.52, 0, Math.PI * 2);
+          ctx.fillStyle = '#ef4444';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.38);
+          ctx.quadraticCurveTo(r * 0.2, -r * 0.78, r * 0.52, -r * 0.6);
+          ctx.strokeStyle = '#16a34a';
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        } else if (kind === 'fish') {
+          ctx.beginPath();
+          ctx.ellipse(-r * 0.08, 0, r * 0.62, r * 0.36, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(r * 0.45, 0);
+          ctx.lineTo(r * 0.85, -r * 0.36);
+          ctx.lineTo(r * 0.85, r * 0.36);
+          ctx.closePath();
+          ctx.fillStyle = '#0ea5e9';
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(-r * 0.36, -r * 0.08, r * 0.08, 0, Math.PI * 2);
+          ctx.fillStyle = '#0f172a';
+          ctx.fill();
+        } else if (kind === 'cookie') {
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+          ctx.fillStyle = '#d97706';
+          ctx.fill();
+          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+          ctx.fillStyle = '#451a03';
+          for (const [dx, dy] of [[-0.25, -0.22], [0.24, -0.14], [-0.08, 0.25], [0.28, 0.26]]) {
+            ctx.beginPath();
+            ctx.arc(dx * r, dy * r, r * 0.11, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (kind === 'candycane') {
+          ctx.beginPath();
+          ctx.arc(0, -r * 0.22, r * 0.32, Math.PI, 0, false);
+          ctx.lineTo(r * 0.32, r * 0.65);
+          ctx.lineWidth = 11;
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.setLineDash([7, 7]);
+          ctx.strokeStyle = '#ef4444';
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (kind === 'gift') {
+          ctx.fillStyle = '#dc2626';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          ctx.fillRect(-r * 0.56, -r * 0.42, r * 1.12, r * 1.02);
+          ctx.strokeRect(-r * 0.56, -r * 0.42, r * 1.12, r * 1.02);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(-r * 0.12, -r * 0.42, r * 0.24, r * 1.02);
+          ctx.fillRect(-r * 0.56, -r * 0.04, r * 1.12, r * 0.24);
+          ctx.beginPath();
+          ctx.ellipse(-r * 0.22, -r * 0.58, r * 0.22, r * 0.14, -0.35, 0, Math.PI * 2);
+          ctx.ellipse(r * 0.22, -r * 0.58, r * 0.22, r * 0.14, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      const renderTipCanvas = (
+        icons: Array<VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note'>
+      ) => {
         const ctx = tipCanvas.getContext('2d');
         if (!ctx) return;
         ctx.clearRect(0, 0, 512, 256);
 
-        // Comic Book Speech Bubble Background & Tail
+        // Compact Comic Speech Bubble Background & Tail
         ctx.save();
         ctx.beginPath();
-        const bx = 16, by = 16, bw = 480, bh = 184, br = 32;
+        const bx = 66, by = 30, bw = 380, bh = 152, br = 38;
         ctx.moveTo(bx + br, by);
         ctx.lineTo(bx + bw - br, by);
         ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
         ctx.lineTo(bx + bw, by + bh - br);
         ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
-        // Comic speech tail pointer at bottom center
-        ctx.lineTo(278, by + bh);
-        ctx.lineTo(256, by + bh + 42);
-        ctx.lineTo(234, by + bh);
+        ctx.lineTo(276, by + bh);
+        ctx.lineTo(256, by + bh + 44);
+        ctx.lineTo(236, by + bh);
         ctx.lineTo(bx + br, by + bh);
         ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
         ctx.lineTo(bx, by + br);
         ctx.quadraticCurveTo(bx, by, bx + br, by);
         ctx.closePath();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#fffbeb';
         ctx.fill();
 
         ctx.lineWidth = 7;
@@ -4414,44 +4642,21 @@ uniform float uWhipZ;${extraVertAttr}`
         ctx.stroke();
         ctx.restore();
 
-        // Header text (Icon + Title) - Comic style
-        ctx.fillStyle = '#1e293b';
-        ctx.font = '900 23px "Comic Sans MS", "Arial Black", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText(icon + '  ' + title, 40, 36);
-
-        // Body text (Adaptive line wrapping so 3-5 lines always fit cleanly inside the bubble)
-        const wrapText = (fontPx: number) => {
-          ctx.font = `700 ${fontPx}px "Comic Sans MS", "Arial", sans-serif`;
-          const words = text.split(' ');
-          const lines: string[] = [];
-          let line = '';
-          const maxWidth = 432;
-          for (let n = 0; n < words.length; n++) {
-            const testLine = line + words[n] + ' ';
-            if (ctx.measureText(testLine).width > maxWidth && line.length > 0) {
-              lines.push(line.trimEnd());
-              line = words[n] + ' ';
-            } else {
-              line = testLine;
-            }
-          }
-          if (line.trim().length > 0) lines.push(line.trimEnd());
-          return lines;
-        };
-
-        let lines = wrapText(18);
-        let lineHeight = 25;
-        let lineY = 78;
-        if (lines.length > 4) {
-          lines = wrapText(16);
-          lineHeight = 21;
-          lineY = 74;
-        }
-        ctx.fillStyle = '#0f172a';
-        for (let i = 0; i < Math.min(5, lines.length); i++) {
-          ctx.fillText(lines[i], 40, lineY + i * lineHeight);
+        // Pure vector pictograms centered horizontally inside the bubble
+        const count = icons.length;
+        const step = count <= 2 ? 120 : 94;
+        const startX = 256 - ((count - 1) * step) / 2;
+        for (let i = 0; i < count; i++) {
+          const cx = startX + i * step;
+          const cy = 106;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 40, 0, Math.PI * 2);
+          ctx.fillStyle = '#fef3c7';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#f59e0b';
+          ctx.stroke();
+          drawBubbleMiniItem(ctx, icons[i], cx, cy, 29);
         }
         tipTexture.needsUpdate = true;
       };
@@ -4612,6 +4817,7 @@ uniform float uWhipZ;${extraVertAttr}`
       let frameCount = 0;
       let disposed = false;
       let lastTime = performance.now();
+      let nextFrameDue = lastTime;
       let totalElapsed = 0;
       let fpsFrames = 0;
       let fpsWindowStart = lastTime;
@@ -4869,16 +5075,16 @@ uniform float uWhipZ;${extraVertAttr}`
       let lastPromptMountedTrust = 0;
       let lastPromptPetKind: 'fox' | 'bunny' | null = null;
       let lastPromptPetLabel: string | null = null;
-      let lastPromptFeedToast: string | null = null;
+      let lastPromptFeedToast: VisualToastInfo | null = null;
       let lastMountedActor: AnimatedActor | null = null;
       let mountedCueGraceTimer = 0;
       let mountedCueDismissed = false;
-      let activeFeedToast: string | null = null;
+      let activeFeedToast: VisualToastInfo | null = null;
       let activeFeedToastTimer = 0;
 
-      const setFeedToastMessage = (msg: string | null, duration = 3.2) => {
-        activeFeedToast = msg;
-        activeFeedToastTimer = msg ? duration : 0;
+      const setVisualToast = (toast: VisualToastInfo | null, duration = 3.2) => {
+        activeFeedToast = toast;
+        activeFeedToastTimer = toast ? duration : 0;
       };
 
       let lastPromptAimedElf = false;
@@ -4895,8 +5101,14 @@ uniform float uWhipZ;${extraVertAttr}`
       let lastPromptTelescopePitch = 0;
       let lastPromptTelescopeZoom = TELESCOPE_DEFAULT_ZOOM;
       let lastPromptTelescopeZoomPulse = 0;
-      let lastPromptHoverHint: string | null = null;
-      let unlockedHoverHint: string | null = null;
+      let lastPromptHoverHint: HoverTargetInfo | null = null;
+      let unlockedHoverTarget: HoverTargetInfo | null = null;
+      let unlockedHoverKey = '';
+      const setUnlockedHoverTarget = (key: string, make: () => HoverTargetInfo | null) => {
+        if (key === unlockedHoverKey) return;
+        unlockedHoverKey = key;
+        unlockedHoverTarget = key ? make() : null;
+      };
       let lastCrosshairProbeFrame = -99;
       let lastProbedSitting = false;
       let lastProbedWarming = false;
@@ -4916,8 +5128,8 @@ uniform float uWhipZ;${extraVertAttr}`
         aimedElf: boolean,
         aimedOwl: boolean,
         aimedSnowman: boolean,
-        hoverHint: string | null,
-        feedToast: string | null,
+        hoverTarget: HoverTargetInfo | null,
+        visualToast: VisualToastInfo | null,
         aimedTelescope = false,
         telescopeActive = false,
         telescopeYawNorm = 0,
@@ -4958,8 +5170,8 @@ uniform float uWhipZ;${extraVertAttr}`
           telescopePitchNorm === lastPromptTelescopePitch &&
           telescopeZoom === lastPromptTelescopeZoom &&
           telescopeZoomPulse === lastPromptTelescopeZoomPulse &&
-          hoverHint === lastPromptHoverHint &&
-          feedToast === lastPromptFeedToast
+          hoverTarget === lastPromptHoverHint &&
+          visualToast === lastPromptFeedToast
         ) {
           return;
         }
@@ -4988,8 +5200,8 @@ uniform float uWhipZ;${extraVertAttr}`
         lastPromptTelescopePitch = telescopePitchNorm;
         lastPromptTelescopeZoom = telescopeZoom;
         lastPromptTelescopeZoomPulse = telescopeZoomPulse;
-        lastPromptHoverHint = hoverHint;
-        lastPromptFeedToast = feedToast;
+        lastPromptHoverHint = hoverTarget;
+        lastPromptFeedToast = visualToast;
         onReindeerPromptChangeRef.current?.({
           nearbyName,
           mountedName,
@@ -5016,8 +5228,8 @@ uniform float uWhipZ;${extraVertAttr}`
           telescopePitchNorm,
           telescopeZoom,
           telescopeZoomPulse,
-          hoverHint,
-          feedToast,
+          hoverTarget,
+          visualToast,
         });
       };
 
@@ -5253,21 +5465,19 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 14
         );
 
-        const tip = ELF_GAMEPLAY_TIPS[elfTipIndex % ELF_GAMEPLAY_TIPS.length];
         elfTipIndex++;
 
         activeTipActor = elf;
-        activeTipTimer = 11.1;
-        renderTipCanvas(tip.icon, tip.title, tip.text);
+        activeTipTimer = 4.2;
+        const elfBubbleSets: Array<Array<VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note'>> = [
+          ['cookie', 'candycane', 'gift'],
+          ['heart', 'gift', 'star'],
+          ['cookie', 'apple', 'note'],
+        ];
+        renderTipCanvas(elfBubbleSets[elfTipIndex % elfBubbleSets.length]);
         tipBubbleMesh.visible = true;
 
-        onElfTipShowRef.current?.({
-          id: elfTipIndex,
-          icon: tip.icon,
-          title: tip.title,
-          text: tip.text,
-          elfRole: elf.elfRole,
-        });
+        onElfTipShowRef.current?.(null);
 
         return true;
       };
@@ -5304,20 +5514,18 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 12
         );
 
-        const trivia = OWL_CHRISTMAS_TRIVIA[owlTriviaIndex % OWL_CHRISTMAS_TRIVIA.length];
         owlTriviaIndex++;
 
         activeTipActor = owl;
-        activeTipTimer = 11.7;
-        renderTipCanvas(trivia.icon, trivia.title, trivia.text);
+        activeTipTimer = 4.5;
+        const owlBubbleSets: Array<Array<VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note'>> = [
+          ['moon', 'star', 'fish'],
+          ['star', 'apple', 'heart'],
+        ];
+        renderTipCanvas(owlBubbleSets[owlTriviaIndex % owlBubbleSets.length]);
         tipBubbleMesh.visible = true;
 
-        onElfTipShowRef.current?.({
-          id: 1000 + owlTriviaIndex,
-          icon: trivia.icon,
-          title: trivia.title,
-          text: trivia.text,
-        });
+        onElfTipShowRef.current?.(null);
 
         return true;
       };
@@ -5339,20 +5547,18 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 14
         );
 
-        const joke = SNOWMAN_CHRISTMAS_JOKES[snowmanJokeIndex % SNOWMAN_CHRISTMAS_JOKES.length];
         snowmanJokeIndex++;
 
         activeTipActor = snowman;
-        activeTipTimer = 11.7;
-        renderTipCanvas(joke.icon, joke.title, joke.text);
+        activeTipTimer = 4.5;
+        const snowmanBubbleSets: Array<Array<VillagePickupItem | 'heart' | 'star' | 'moon' | 'snowflake' | 'note'>> = [
+          ['snowflake', 'carrot', 'heart'],
+          ['snowflake', 'note', 'star'],
+        ];
+        renderTipCanvas(snowmanBubbleSets[snowmanJokeIndex % snowmanBubbleSets.length]);
         tipBubbleMesh.visible = true;
 
-        onElfTipShowRef.current?.({
-          id: 2000 + snowmanJokeIndex,
-          icon: joke.icon,
-          title: joke.title,
-          text: joke.text,
-        });
+        onElfTipShowRef.current?.(null);
 
         return true;
       };
@@ -5395,10 +5601,10 @@ uniform float uWhipZ;${extraVertAttr}`
         _audioWorldPos.set(ax, ay + 0.45, az);
         if (animal.kind === 'fox') {
           roletaAudio.playFoxSound(sp.pan, vol, 'pet', _audioWorldPos);
-          setFeedToastMessage('A raposa adorou o carinho! 🦊💕', 2.6);
+          setVisualToast({ kind: 'pet', target: 'fox' }, 2.4);
         } else {
           roletaAudio.playBunnySound(sp.pan, vol, 'pet', _audioWorldPos);
-          setFeedToastMessage('O coelhinho adorou o carinho! 🐰💕', 2.6);
+          setVisualToast({ kind: 'pet', target: 'bunny' }, 2.4);
         }
         return true;
       };
@@ -5441,9 +5647,6 @@ uniform float uWhipZ;${extraVertAttr}`
         }
         return best;
       };
-
-      const getHandItemMeta = (item: FirstPersonHandItem) =>
-        FESTIVE_HAND_ITEMS.find((entry) => entry.id === item) ?? FESTIVE_HAND_ITEMS[0];
 
       const selectPlayerHeldItem = (item: FirstPersonHandItem, playSound = true, withGesture = true) => {
         firstPerson.setHeldItem(item, withGesture);
@@ -5491,20 +5694,14 @@ uniform float uWhipZ;${extraVertAttr}`
             spawnReindeerHappySparkles(ax, ay + 0.1, az, isLow ? 7 : 12);
             roletaAudio.playTreatMunch(sp.pan, vol, true, _audioWorldPos);
             roletaAudio.playBunnySound(sp.pan, vol, 'pet', _audioWorldPos);
-            setFeedToastMessage(
-              item === 'carrot'
-                ? 'O coelhinho devorou a cenoura todo feliz! 🐰🥕'
-                : 'O coelhinho adorou a maçã crocante! 🐰🍎',
-              3.0
-            );
+            setVisualToast({ kind: 'loved', target: 'bunny', item: item as VillagePickupItem }, 2.8);
           } else {
             firstPerson.triggerItemGesture('give');
             roletaAudio.playBunnySound(sp.pan, vol, 'sniff', _audioWorldPos);
-            const bunnyHint =
-              item === 'gift'
-                ? 'O coelhinho cutucou o laço, mas prefere cenoura ou maçã! 🐰🥕'
-                : 'O coelhinho cheirou curioso — dê cenoura ou maçã para ele! 🥕🍎';
-            setFeedToastMessage(bunnyHint, 2.8);
+            setVisualToast(
+              { kind: 'rejected', target: 'bunny', preferred: ACTOR_PREFERRED_ITEMS.bunny },
+              2.8
+            );
           }
           return true;
         }
@@ -5521,18 +5718,12 @@ uniform float uWhipZ;${extraVertAttr}`
           spawnReindeerHappySparkles(ax, ay + 0.15, az, isLow ? 7 : 12);
           roletaAudio.playTreatMunch(sp.pan, vol, item === 'apple' || item === 'cookie', _audioWorldPos);
           roletaAudio.playFoxSound(sp.pan, vol, 'pet', _audioWorldPos);
-          const foxMsg =
-            item === 'fish'
-              ? 'A raposa abanou a cauda e devorou o peixe! 🦊🐟'
-              : item === 'cookie'
-                ? 'A raposa adorou o biscoito amanteigado! 🦊🍪'
-                : 'A raposa mordiscou a maçã docinha! 🦊🍎';
-          setFeedToastMessage(foxMsg, 3.0);
+          setVisualToast({ kind: 'loved', target: 'fox', item: item as VillagePickupItem }, 2.8);
         } else {
           firstPerson.triggerItemGesture('give');
           roletaAudio.playFoxSound(sp.pan, vol, 'chirp', _audioWorldPos);
-          setFeedToastMessage(
-            'A raposa cheirou curiosa — ela adora peixe, biscoito ou maçã! 🦊🐟🍪',
+          setVisualToast(
+            { kind: 'rejected', target: 'fox', preferred: ACTOR_PREFERRED_ITEMS.fox },
             2.8
           );
         }
@@ -5575,17 +5766,12 @@ uniform float uWhipZ;${extraVertAttr}`
             owl.group.position.z,
             isLow ? 8 : 14
           );
-          setFeedToastMessage(
-            item === 'fish'
-              ? 'A coruja piou feliz e abriu as asas pelo peixe! 🦉🐟'
-              : 'A coruja adorou a maçã fresquinha! 🦉🍎',
-            3.0
-          );
+          setVisualToast({ kind: 'loved', target: 'owl', item: item as VillagePickupItem }, 2.8);
         } else {
           firstPerson.triggerItemGesture('give');
           roletaAudio.playOwlSound(sp.pan, sp.vol * 0.82, 'flap', _audioWorldPos);
-          setFeedToastMessage(
-            'A coruja inclinou a cabeça — ela prefere peixe ou maçã! 🦉🐟',
+          setVisualToast(
+            { kind: 'rejected', target: 'owl', preferred: ACTOR_PREFERRED_ITEMS.owl },
             2.8
           );
         }
@@ -5629,58 +5815,14 @@ uniform float uWhipZ;${extraVertAttr}`
             elf.group.position.z,
             isLow ? 10 : 18
           );
+          setVisualToast({ kind: 'loved', target: 'elf', item: item as VillagePickupItem }, 2.8);
         } else {
           firstPerson.triggerItemGesture('give');
+          setVisualToast(
+            { kind: 'rejected', target: 'elf', preferred: ACTOR_PREFERRED_ITEMS.elf },
+            2.8
+          );
         }
-
-        const bubbleByItem: Record<
-          Exclude<FirstPersonHandItem, 'snowball'>,
-          { icon: string; title: string; text: string; toast: string }
-        > = {
-          cookie: {
-            icon: '🍪',
-            title: 'Biscoito Natalino!',
-            text: 'Nham!! Biscoito amanteigado quentinho é meu lanche favorito na oficina! Muito obrigado, amigo!',
-            toast: 'O duende vibrou com o biscoito amanteigado! 🧝🍪',
-          },
-          candycane: {
-            icon: '🍬',
-            title: 'Bengala de Hortelã!',
-            text: 'Oba!! Nada dá mais energia para embrulhar presentes do que uma bengala doce geladinha!',
-            toast: 'O duende adorou a bengala doce! 🧝🍬',
-          },
-          gift: {
-            icon: '🎁',
-            title: 'Presente Surpresa!',
-            text: 'Um presente para MIM?! Geralmente sou eu quem embrulha todos! Você fez meu Natal brilhar!',
-            toast: 'O duende pulou de alegria com o presente! 🧝🎁',
-          },
-          apple: {
-            icon: '🍎',
-            title: 'Maçã do Pomar!',
-            text: 'Que maçã vermelhinha e crocante! Vou dividir uma fatia com as renas também!',
-            toast: 'O duende agradeceu pela maçã fresquinha! 🧝🍎',
-          },
-          carrot: {
-            icon: '🥕',
-            title: 'Cenoura Crocante!',
-            text: 'Haha, obrigado! Mas as renas do trenó e os coelhinhos na neve vão amar essa cenoura muito mais do que eu!',
-            toast: 'O duende riu e sugeriu dar a cenoura para os coelhos ou renas! 🐰🦌',
-          },
-          fish: {
-            icon: '🐟',
-            title: 'Peixe Gelado!',
-            text: 'Uau, fresquinho do lago! As raposas e as corujas nos telhados são loucas por peixes assim!',
-            toast: 'O duende riu — raposas e corujas amam peixe! 🦊🦉',
-          },
-        };
-
-        const info = bubbleByItem[item as Exclude<FirstPersonHandItem, 'snowball'>];
-        activeTipActor = elf;
-        activeTipTimer = 7.5;
-        renderTipCanvas(info.icon, info.title, info.text);
-        tipBubbleMesh.visible = true;
-        setFeedToastMessage(info.toast, 3.0);
         return true;
       };
 
@@ -5704,34 +5846,20 @@ uniform float uWhipZ;${extraVertAttr}`
         const accepted = item === 'carrot';
         if (accepted) {
           firstPerson.consumeHeldItem('give');
-          setFeedToastMessage('O boneco de neve adorou o nariz de cenoura reserva! ⛄🥕', 3.0);
+          setVisualToast({ kind: 'loved', target: 'snowman', item: 'carrot' }, 2.8);
         } else {
           firstPerson.triggerItemGesture('give');
+          setVisualToast(
+            { kind: 'rejected', target: 'snowman', preferred: ACTOR_PREFERRED_ITEMS.snowman },
+            2.8
+          );
         }
-
-        const msg = accepted
-          ? {
-              icon: '🥕',
-              title: 'Nariz Reserva!',
-              text: 'Haha! Obrigado pelo nariz de cenoura reserva! Vou guardar bem longe dos coelhinhos!',
-            }
-          : {
-              icon: '⛄',
-              title: 'Barriga Gelada!',
-              text: 'Que gentileza! Eu sou feito de neve e não como doces, mas os bichinhos e os duendes vão amar!',
-            };
-
-        activeTipActor = snowman;
-        activeTipTimer = 7.2;
-        renderTipCanvas(msg.icon, msg.title, msg.text);
-        tipBubbleMesh.visible = true;
         return true;
       };
 
       const feedCarrotToReindeer = (targetDeer: AnimatedActor): boolean => {
         const held = firstPerson.getHeldItem();
         if (held === 'snowball') return false;
-        const deerTitle = targetDeer.deerName ?? 'Rena';
         const loved = held === 'carrot' || held === 'apple' || held === 'candycane';
 
         if (!loved) {
@@ -5741,8 +5869,8 @@ uniform float uWhipZ;${extraVertAttr}`
           const sp = computeSpatialActorAudio(targetDeer, 1.8, 13.0) ?? { pan: 0, vol: 0.75 };
           _audioWorldPos.set(targetDeer.group.position.x, targetDeer.group.position.y + 0.8, targetDeer.group.position.z);
           roletaAudio.playReindeerSound(sp.pan, Math.min(0.85, sp.vol), 'snort', pitchMul, 0.8, true, _audioWorldPos);
-          setFeedToastMessage(
-            `${deerTitle} cheirou curioso — prefere cenoura, maçã ou bengala doce! 🥕🍎🍬`,
+          setVisualToast(
+            { kind: 'rejected', target: 'reindeer', preferred: ACTOR_PREFERRED_ITEMS.reindeer },
             2.9
           );
           return true;
@@ -5781,15 +5909,14 @@ uniform float uWhipZ;${extraVertAttr}`
         );
 
         const trustStars = Math.min(3, nextFed);
-        const treatWord =
-          held === 'carrot'
-            ? 'a cenoura'
-            : held === 'apple'
-              ? 'a maçã'
-              : 'a bengala doce';
-        setFeedToastMessage(
-          `${deerTitle} adorou ${treatWord}! Confiança ${trustStars}/3 · Corre mais rápido ao montar`,
-          3.4
+        setVisualToast(
+          {
+            kind: 'loved',
+            target: 'reindeer',
+            item: held as VillagePickupItem,
+            trustLevel: trustStars,
+          },
+          3.2
         );
         return true;
       };
@@ -5810,15 +5937,10 @@ uniform float uWhipZ;${extraVertAttr}`
           roletaAudio.playItemSelect(slotIdx);
           roletaAudio.playCarrotPickup();
         }
-        const pickupToastMap: Record<VillagePickupItem, string> = {
-          carrot: 'Cenoura pega do cocho! Entregue para um coelho, rena ou boneco de neve 🥕',
-          apple: 'Maçã colhida da cesta! Bichinhos, renas e duendes adoram 🍎',
-          fish: 'Peixe fresco pego do lago congelado! Raposas e corujas amam 🐟',
-          cookie: 'Biscoito quentinho pego da padaria! Duendes e raposas adoram 🍪',
-          candycane: 'Bengala doce pega da confeitaria! Duendes e renas adoram 🍬',
-          gift: 'Presente pego do trenó! Entregue para alegrar um duende 🎁',
-        };
-        setFeedToastMessage(pickupToastMap[station.item], 3.1);
+        setVisualToast(
+          { kind: 'pickup', item: station.item, targets: ITEM_LOVED_BY[station.item] },
+          3.0
+        );
         return true;
       };
 
@@ -5951,7 +6073,7 @@ uniform float uWhipZ;${extraVertAttr}`
         if (firstPerson.isWarmingAtFire()) {
           roletaAudio.unlock();
           firstPerson.stopWarmingAtFire(true);
-          setFeedToastMessage('Mãos quentinhas! 🔥', 2.0);
+          setVisualToast({ kind: 'warm', done: true }, 1.8);
           return true;
         }
 
@@ -5978,13 +6100,12 @@ uniform float uWhipZ;${extraVertAttr}`
           if (isFiresideSeat && aimedFireHit && aimedFireDist <= Math.min(aimedElfDist, aimedPetDist)) {
             roletaAudio.unlock();
             if (firstPerson.startWarmingAtFire(fireWorldCenter)) {
-              setFeedToastMessage('Aquecendo as mãos na fogueira... 🔥', 2.8);
+              setVisualToast({ kind: 'warm', done: false }, 2.4);
               return true;
             }
           }
           roletaAudio.unlock();
           firstPerson.standUp(true);
-          setFeedToastMessage('Levantou do banco', 1.6);
           return true;
         }
 
@@ -6060,10 +6181,7 @@ uniform float uWhipZ;${extraVertAttr}`
         if (aimedFireHit && aimedFireDist === minDist) {
           roletaAudio.unlock();
           if (firstPerson.startWarmingAtFire(fireWorldCenter)) {
-            setFeedToastMessage(
-              'Aquecendo as mãos na fogueira... · Mova ou Espaço para sair 🔥',
-              3.2
-            );
+            setVisualToast({ kind: 'warm', done: false }, 2.4);
             return true;
           }
         }
@@ -6072,10 +6190,6 @@ uniform float uWhipZ;${extraVertAttr}`
         if (aimedBench && aimedBenchDist === minDist) {
           roletaAudio.unlock();
           if (firstPerson.sitOnSeat(aimedBench)) {
-            setFeedToastMessage(
-              `Sentado em ${aimedBench.label} · Mova ou Espaço para levantar`,
-              3.0
-            );
             return true;
           }
         }
@@ -6289,7 +6403,7 @@ uniform float uWhipZ;${extraVertAttr}`
           teleTouchPoints.clear();
           telePinchStartDist = 0;
           isDragShaking = false;
-          unlockedHoverHint = null;
+          setUnlockedHoverTarget('', () => null);
           return;
         }
 
@@ -6312,7 +6426,7 @@ uniform float uWhipZ;${extraVertAttr}`
                     teleLastPinchAudioZoom = teleTargetZoom;
                   }
                 }
-                unlockedHoverHint = null;
+                setUnlockedHoverTarget('', () => null);
                 return;
               }
             }
@@ -6331,13 +6445,13 @@ uniform float uWhipZ;${extraVertAttr}`
             } else {
               renderer.domElement.style.cursor = 'grab';
             }
-            unlockedHoverHint = null;
+            setUnlockedHoverTarget('', () => null);
             return;
           }
           if (isLocked) {
             firstPerson.applyLookDelta(e.movementX * sens, e.movementY * sens);
             renderer.domElement.style.cursor = isScreenRevealOpen() ? 'pointer' : 'crosshair';
-            unlockedHoverHint = null;
+            setUnlockedHoverTarget('', () => null);
           } else if (
             e.pointerType === 'touch' &&
             isDraggingLook &&
@@ -6348,17 +6462,17 @@ uniform float uWhipZ;${extraVertAttr}`
             lastDragPos = { x: e.clientX, y: e.clientY };
             firstPerson.applyLookDelta(dx * 1.65 * sens, dy * 1.65 * sens);
             renderer.domElement.style.cursor = 'default';
-            unlockedHoverHint = null;
+            setUnlockedHoverTarget('', () => null);
           } else {
             if (isScreenRevealOpen()) {
               renderer.domElement.style.cursor = 'pointer';
-              unlockedHoverHint = null;
+              setUnlockedHoverTarget('', () => null);
             } else if (firstPerson.isMounted()) {
               renderer.domElement.style.cursor = 'pointer';
-              unlockedHoverHint = 'Descer da Rena';
+              setUnlockedHoverTarget('dismount', () => ({ kind: 'dismount' }));
             } else if (firstPerson.isWarmingAtFire()) {
               renderer.domElement.style.cursor = 'pointer';
-              unlockedHoverHint = 'Parar de aquecer as mãos';
+              setUnlockedHoverTarget('campfire:active', () => ({ kind: 'campfire', active: true }));
             } else {
               const now = performance.now();
               if (now - lastHoverCheck >= 85) {
@@ -6367,7 +6481,7 @@ uniform float uWhipZ;${extraVertAttr}`
                 const isFiresideHover = firstPerson.isSittingFireside();
                 if (isSeatedHover && !isFiresideHover) {
                   renderer.domElement.style.cursor = 'pointer';
-                  unlockedHoverHint = 'Levantar do banco';
+                  setUnlockedHoverTarget('bench:sitting', () => ({ kind: 'bench', sitting: true }));
                 } else {
                   const { hit: hoverFire, distance: dFire } = findAimedCampfire(
                     pointerNdcX,
@@ -6377,10 +6491,10 @@ uniform float uWhipZ;${extraVertAttr}`
                   if (isSeatedHover) {
                     if (hoverFire) {
                       renderer.domElement.style.cursor = FIRE_HOVER_CURSOR;
-                      unlockedHoverHint = 'Aquecer as mãos na fogueira';
+                      setUnlockedHoverTarget('campfire:idle', () => ({ kind: 'campfire', active: false }));
                     } else {
                       renderer.domElement.style.cursor = 'pointer';
-                      unlockedHoverHint = 'Levantar do banco';
+                      setUnlockedHoverTarget('bench:sitting', () => ({ kind: 'bench', sitting: true }));
                     }
                   } else {
                     const { owl: hoverOwl, distance: dOwl } = findAimedOwl(pointerNdcX, pointerNdcY, 6.2);
@@ -6394,62 +6508,88 @@ uniform float uWhipZ;${extraVertAttr}`
                     const dStation = hoverStation ? hoverStation.distance : Infinity;
                     const minD = Math.min(dOwl, dSnow, dElf, dTele, dPet, dDeer, dStation, dFire, dBench);
                     const heldNow = firstPerson.getHeldItem();
-                    const heldMeta = getHandItemMeta(heldNow);
                     if (!isFinite(minD)) {
                       renderer.domElement.style.cursor = 'default';
-                      unlockedHoverHint = null;
+                      setUnlockedHoverTarget('', () => null);
                     } else if (hoverTele && dTele === minD) {
                       renderer.domElement.style.cursor = TELESCOPE_HOVER_CURSOR;
-                      unlockedHoverHint = 'Usar Telescópio';
+                      setUnlockedHoverTarget('telescope', () => ({ kind: 'telescope' }));
                     } else if (hoverOwl && dOwl === minD) {
                       renderer.domElement.style.cursor = OWL_HOVER_CURSOR;
-                      unlockedHoverHint =
-                        heldNow !== 'snowball'
-                          ? `Dar ${heldMeta.label} para a Coruja`
-                          : 'Curiosidade de Natal';
+                      if (heldNow !== 'snowball') {
+                        setUnlockedHoverTarget(`give:owl:${heldNow}`, () => ({
+                          kind: 'give',
+                          target: 'owl',
+                          item: heldNow as VillagePickupItem,
+                        }));
+                      } else {
+                        setUnlockedHoverTarget('talk:owl', () => ({ kind: 'talk', target: 'owl' }));
+                      }
                     } else if (hoverSnowman && dSnow === minD) {
                       renderer.domElement.style.cursor = SNOWMAN_HOVER_CURSOR;
-                      unlockedHoverHint =
-                        heldNow !== 'snowball'
-                          ? `Oferecer ${heldMeta.label}`
-                          : 'Piada de Natal';
+                      if (heldNow !== 'snowball') {
+                        setUnlockedHoverTarget(`give:snowman:${heldNow}`, () => ({
+                          kind: 'give',
+                          target: 'snowman',
+                          item: heldNow as VillagePickupItem,
+                        }));
+                      } else {
+                        setUnlockedHoverTarget('talk:snowman', () => ({ kind: 'talk', target: 'snowman' }));
+                      }
                     } else if (hoverElf && dElf === minD) {
                       renderer.domElement.style.cursor = ELF_HOVER_CURSOR;
-                      unlockedHoverHint =
-                        heldNow !== 'snowball'
-                          ? `Dar ${heldMeta.label} para o Duende`
-                          : 'Dica do Duende';
+                      if (heldNow !== 'snowball') {
+                        setUnlockedHoverTarget(`give:elf:${heldNow}`, () => ({
+                          kind: 'give',
+                          target: 'elf',
+                          item: heldNow as VillagePickupItem,
+                        }));
+                      } else {
+                        setUnlockedHoverTarget('talk:elf', () => ({ kind: 'talk', target: 'elf' }));
+                      }
                     } else if (hoverStation && dStation === minD) {
+                      const stationItem = hoverStation.station.item;
                       renderer.domElement.style.cursor = CARROT_HAND_CURSOR;
-                      unlockedHoverHint = `Pegar ${getHandItemMeta(hoverStation.station.item).label}`;
+                      setUnlockedHoverTarget(`pickup:${stationItem}`, () => ({
+                        kind: 'pickup',
+                        item: stationItem,
+                      }));
                     } else if (hoverDeer && dDeer === minD) {
                       if (heldNow !== 'snowball') {
                         renderer.domElement.style.cursor = REINDEER_CARROT_CURSOR;
-                        unlockedHoverHint = `Dar ${heldMeta.label} para ${hoverDeer.deerName ?? 'Rena'}`;
+                        setUnlockedHoverTarget(`give:reindeer:${heldNow}`, () => ({
+                          kind: 'give',
+                          target: 'reindeer',
+                          item: heldNow as VillagePickupItem,
+                        }));
                       } else {
                         renderer.domElement.style.cursor = REINDEER_MOUNT_CURSOR;
-                        unlockedHoverHint = `Montar em ${hoverDeer.deerName ?? 'Rena'}`;
+                        setUnlockedHoverTarget('mount', () => ({ kind: 'mount' }));
                       }
                     } else if (hoverPet && dPet === minD) {
+                      const petKind: 'fox' | 'bunny' = hoverPet.kind === 'fox' ? 'fox' : 'bunny';
                       renderer.domElement.style.cursor = PET_HAND_CURSOR;
                       if (heldNow !== 'snowball') {
-                        unlockedHoverHint =
-                          hoverPet.kind === 'fox'
-                            ? `Dar ${heldMeta.label} para a Raposa`
-                            : `Dar ${heldMeta.label} para o Coelho`;
+                        setUnlockedHoverTarget(`give:${petKind}:${heldNow}`, () => ({
+                          kind: 'give',
+                          target: petKind,
+                          item: heldNow as VillagePickupItem,
+                        }));
                       } else {
-                        unlockedHoverHint =
-                          hoverPet.kind === 'fox' ? 'Fazer Carinho na Raposa' : 'Fazer Carinho no Coelho';
+                        setUnlockedHoverTarget(`pet:${petKind}`, () => ({
+                          kind: 'pet',
+                          target: petKind,
+                        }));
                       }
                     } else if (hoverFire && dFire === minD) {
                       renderer.domElement.style.cursor = FIRE_HOVER_CURSOR;
-                      unlockedHoverHint = 'Aquecer as mãos na fogueira';
+                      setUnlockedHoverTarget('campfire:idle', () => ({ kind: 'campfire', active: false }));
                     } else if (hoverBench && dBench === minD) {
                       renderer.domElement.style.cursor = BENCH_HOVER_CURSOR;
-                      unlockedHoverHint = `Sentar em ${hoverBench.label}`;
+                      setUnlockedHoverTarget('bench:idle', () => ({ kind: 'bench', sitting: false }));
                     } else {
                       renderer.domElement.style.cursor = 'pointer';
-                      unlockedHoverHint = null;
+                      setUnlockedHoverTarget('', () => null);
                     }
                   }
                 }
@@ -6674,7 +6814,7 @@ uniform float uWhipZ;${extraVertAttr}`
           e.preventDefault();
           selectPlayerHeldItem('snowball', false, false);
           roletaAudio.playUiClick();
-          setFeedToastMessage('Item guardado · Mãos livres ❄️', 2.0);
+          setVisualToast({ kind: 'stowed' }, 1.6);
         } else if (
           firstPerson.isActive() &&
           !domeTransition.active &&
@@ -6780,19 +6920,12 @@ uniform float uWhipZ;${extraVertAttr}`
         frameId = window.setTimeout(poll, 5);
       }
 
-      let channelScheduled = false;
-      const frameChannel = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
-      if (frameChannel) {
-        frameChannel.port1.onmessage = () => {
-          channelScheduled = false;
-          tick();
-        };
-      }
+      const FPS_60_INTERVAL_MS = 1000 / 60;
+      const FPS_60_TOLERANCE_MS = 1.5;
 
       function cancelNextFrame() {
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
-        channelScheduled = false;
       }
 
       function scheduleNextFrame() {
@@ -6805,40 +6938,7 @@ uniform float uWhipZ;${extraVertAttr}`
           frameId = window.setTimeout(tick, 200);
           return;
         }
-
-        const mode = fpsLimitRef.current;
-        if (mode === 'unlimited') {
-          // Destravado: sem limite a 60 FPS, permitindo que a taxa atinja o máximo do hardware
-          if (frameChannel) {
-            if (!channelScheduled) {
-              channelScheduled = true;
-              frameChannel.port2.postMessage(null);
-            }
-          } else {
-            frameId = window.setTimeout(tick, 0);
-          }
-        } else if (mode === 'vsync') {
-          // Sincronizado com a taxa de atualização do monitor
-          frameId = requestAnimationFrame(tick);
-        } else {
-          // Limites fixos de FPS: '144' | '120' | '60'
-          const targetFps = mode === '144' ? 144 : mode === '120' ? 120 : 60;
-          const targetIntervalMs = 1000 / targetFps;
-          const elapsed = performance.now() - lastTime;
-          const remaining = targetIntervalMs - elapsed;
-          if (remaining <= 1.2) {
-            if (frameChannel) {
-              if (!channelScheduled) {
-                channelScheduled = true;
-                frameChannel.port2.postMessage(null);
-              }
-            } else {
-              frameId = window.setTimeout(tick, 0);
-            }
-          } else {
-            frameId = window.setTimeout(tick, Math.max(1, Math.floor(remaining)));
-          }
-        }
+        frameId = requestAnimationFrame(tick);
       }
 
       const WINDUP_DURATION = 0.24;
@@ -7157,12 +7257,26 @@ uniform float uWhipZ;${extraVertAttr}`
         if (disposed || contextLost) return;
 
         const now = performance.now();
+        if (!isSoftwareGl && !(typeof document !== 'undefined' && document.hidden)) {
+          if (now + FPS_60_TOLERANCE_MS < nextFrameDue) {
+            scheduleNextFrame();
+            return;
+          }
+          if (now - nextFrameDue > FPS_60_INTERVAL_MS) {
+            nextFrameDue = now + FPS_60_INTERVAL_MS;
+          } else {
+            nextFrameDue += FPS_60_INTERVAL_MS;
+          }
+        } else {
+          nextFrameDue = now + FPS_60_INTERVAL_MS;
+        }
+
         const isLowMode = qualityModeRef.current !== 'high' || isSoftwareGl;
         if (uiBlockedRef.current) {
           keyLight.shadow.autoUpdate = false;
         }
         const rawDeltaMs = now - lastTime;
-        const frameDt = Math.min(0.05, Math.max(0.0001, rawDeltaMs / 1000));
+        const frameDt = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000));
         const dt = frameDt;
         lastTime = now;
         totalElapsed += dt;
@@ -7170,7 +7284,7 @@ uniform float uWhipZ;${extraVertAttr}`
 
         // Resolução dinâmica inteligente com piso mínimo nítido (>= 1.0) e proteção à legibilidade da roleta
         if (!isSoftwareGl && !domeTransition.active) {
-          if (rawDeltaMs > 250 || rawDeltaMs < 0.02) {
+          if (rawDeltaMs > 250 || rawDeltaMs < 1.5) {
             dynSlowStreakMs = 0;
             dynFastStreakMs = 0;
             dynWarmupUntil = Math.max(dynWarmupUntil, now + 500);
@@ -11447,7 +11561,7 @@ uniform float uWhipZ;${extraVertAttr}`
             );
           } else {
           const isPointerLockedNow = document.pointerLockElement === renderer.domElement;
-          const curHoverHint = isPointerLockedNow ? null : unlockedHoverHint;
+          const curHoverHint = isPointerLockedNow ? null : unlockedHoverTarget;
           const mounted = firstPerson.getMountedReindeer();
           if (mounted) {
             lastCrosshairProbeFrame = -99;
@@ -11911,7 +12025,7 @@ uniform float uWhipZ;${extraVertAttr}`
           lastMountedActor = null;
           mountedCueGraceTimer = 0;
           mountedCueDismissed = false;
-          unlockedHoverHint = null;
+          setUnlockedHoverTarget('', () => null);
           emitReindeerPrompt(
             null,
             null,
@@ -12281,7 +12395,7 @@ uniform float uWhipZ;${extraVertAttr}`
         setFirstPersonHeldItem: (item) => {
           selectPlayerHeldItem(item, item !== 'snowball', item !== 'snowball');
           if (item === 'snowball') {
-            setFeedToastMessage('Item guardado · Mãos livres ❄️', 2.0);
+            setVisualToast({ kind: 'stowed' }, 1.6);
           }
         },
         toggleMountReindeer: () => {
@@ -12626,12 +12740,6 @@ uniform float uWhipZ;${extraVertAttr}`
           }
           renderer.shadowMap.needsUpdate = !isSoftwareGl;
         },
-        setFpsLimit: (limit) => {
-          fpsLimitRef.current = limit;
-          cancelNextFrame();
-          lastTime = performance.now();
-          scheduleNextFrame();
-        },
         requestPointerLock: () => {
           if (!firstPerson.isActive() || cameraModeRef.current !== 'firstPerson') return;
           try {
@@ -12753,6 +12861,7 @@ uniform float uWhipZ;${extraVertAttr}`
       const onVisibilityChange = () => {
         if (!document.hidden && !disposed && !contextLost) {
           lastTime = performance.now();
+          nextFrameDue = lastTime;
           cancelNextFrame();
           scheduleNextFrame();
         }

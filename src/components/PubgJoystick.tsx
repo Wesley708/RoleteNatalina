@@ -9,10 +9,10 @@ interface PubgJoystickProps {
 const DEADZONE = 0.1;
 
 export function PubgJoystick({ onChange, onInteract, compact = false }: PubgJoystickProps) {
-  const outerSize = compact ? 104 : 124;
-  const knobSize = compact ? 44 : 50;
-  const maxRadius = compact ? 34 : 40;
-  const innerGuideSize = compact ? 60 : 72;
+  const outerSize = compact ? 146 : 174;
+  const knobSize = compact ? 62 : 70;
+  const maxRadius = compact ? 48 : 56;
+  const innerGuideSize = compact ? 84 : 101;
 
   const baseRef = useRef<HTMLDivElement | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
@@ -130,19 +130,19 @@ export function PubgJoystick({ onChange, onInteract, compact = false }: PubgJoys
       {/* Cardinal direction ticks */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-2 text-[9px] font-bold tracking-wider transition-colors ${
+        className={`pointer-events-none absolute top-2.5 text-[11px] font-bold tracking-wider transition-colors ${
           isSprinting ? 'text-amber-300' : 'text-white/45'
         }`}
       >
         ▲
       </span>
-      <span aria-hidden="true" className="pointer-events-none absolute bottom-2 text-[9px] text-white/35">
+      <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 text-[11px] text-white/35">
         ▼
       </span>
-      <span aria-hidden="true" className="pointer-events-none absolute left-2.5 text-[9px] text-white/35">
+      <span aria-hidden="true" className="pointer-events-none absolute left-3 text-[11px] text-white/35">
         ◀
       </span>
-      <span aria-hidden="true" className="pointer-events-none absolute right-2.5 text-[9px] text-white/35">
+      <span aria-hidden="true" className="pointer-events-none absolute right-3 text-[11px] text-white/35">
         ▶
       </span>
 
@@ -162,7 +162,7 @@ export function PubgJoystick({ onChange, onInteract, compact = false }: PubgJoys
         }`}
       >
         <div
-          className={`h-4 w-4 rounded-full ${
+          className={`h-[22px] w-[22px] rounded-full ${
             active ? 'bg-amber-200/90' : 'bg-white/65'
           }`}
         />

@@ -1,24 +1,19 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Check } from 'lucide-react';
 import {
   detectHardwareCapabilities,
   FESTIVE_HAND_ITEMS,
+  HoverTargetInfo,
   ReindeerPromptInfo,
   RoletaCameraMode,
-  RoletaFpsLimit,
   RoletaQualityMode,
   RoletaViewport,
   RoletaViewportHandle,
   VillagePickupItem,
+  VisualActorKind,
+  VisualToastInfo,
 } from './three/RoletaViewport';
-import {
-  DEFAULT_SCENE_MODEL_VISIBILITY,
-  DEFAULT_WHEEL_SLICES,
-  SCENE_MODEL_SECTIONS,
-  SceneModelId,
-  SceneModelVisibility,
-  WheelSlice,
-} from './types/roleta';
+import { DEFAULT_WHEEL_SLICES, WheelSlice } from './types/roleta';
 import { roletaAudio } from './three/roletaAudio';
 import { RevealModal } from './components/RevealModal';
 import { SettingsModal, SettingsTab } from './components/SettingsModal';
@@ -448,56 +443,540 @@ function HeirloomSettingsIcon({ className = '' }: { className?: string }) {
   );
 }
 
-function MedallionTooltip({
-  title,
-  shortcut,
-  description,
-  align = 'center',
+function ActorTargetSvgGlyph({
+  kind,
+  offsetX = 0,
+  offsetY = 0,
+  scale = 1,
 }: {
-  title: string;
-  shortcut: string;
-  description: string;
-  align?: 'center' | 'right';
+  kind: VisualActorKind | 'campfire' | 'bench' | 'telescope';
+  offsetX?: number;
+  offsetY?: number;
+  scale?: number;
 }) {
-  const posClass =
-    align === 'right'
-      ? 'right-0'
-      : 'left-1/2 -translate-x-1/2';
-  const notchClass =
-    align === 'right'
-      ? 'right-4'
-      : 'left-1/2 -translate-x-1/2';
+  return (
+    <g transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
+      {kind === 'bunny' ? (
+        <>
+          <ellipse cx="26" cy="21" rx="3.8" ry="10" transform="rotate(-10 26 21)" fill="#f8fafc" stroke="#090d16" strokeWidth="2.1" />
+          <ellipse cx="38" cy="21" rx="3.8" ry="10" transform="rotate(10 38 21)" fill="#f8fafc" stroke="#090d16" strokeWidth="2.1" />
+          <ellipse cx="26" cy="21.5" rx="1.6" ry="5.6" transform="rotate(-10 26 21.5)" fill="#fda4af" />
+          <ellipse cx="38" cy="21.5" rx="1.6" ry="5.6" transform="rotate(10 38 21.5)" fill="#fda4af" />
+          <ellipse cx="32" cy="37.5" rx="12" ry="10.5" fill="#f8fafc" stroke="#090d16" strokeWidth="2.2" />
+          <circle cx="27.5" cy="35" r="1.7" fill="#090d16" />
+          <circle cx="36.5" cy="35" r="1.7" fill="#090d16" />
+          <path d="M30 39L32 41.2L34 39Z" fill="#fb7185" />
+        </>
+      ) : kind === 'fox' ? (
+        <>
+          <path
+            d="M19 20L25.5 28.5L32 26.5L38.5 28.5L45 20L47.5 34.5C47.5 43 40.5 48.5 32 48.5C23.5 48.5 16.5 43 16.5 34.5L19 20Z"
+            fill="#f97316"
+            stroke="#090d16"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          <path d="M19.5 37C23 39.5 27 44 32 44C37 44 41 39.5 44.5 37C43.5 44 38.5 47.5 32 47.5C25.5 47.5 20.5 44 19.5 37Z" fill="#fff7ed" />
+          <circle cx="26.5" cy="34.5" r="1.7" fill="#090d16" />
+          <circle cx="37.5" cy="34.5" r="1.7" fill="#090d16" />
+          <circle cx="32" cy="41.5" r="2.2" fill="#090d16" />
+        </>
+      ) : kind === 'owl' ? (
+        <>
+          <path
+            d="M19 18L24.5 22C28.5 19.5 35.5 19.5 39.5 22L45 18L43.5 32C43.5 41.5 38.5 48 32 48C25.5 48 20.5 41.5 20.5 32L19 18Z"
+            fill="#fef3c7"
+            stroke="#090d16"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          <circle cx="26.5" cy="29.5" r="4" fill="#fbbf24" stroke="#090d16" strokeWidth="1.5" />
+          <circle cx="37.5" cy="29.5" r="4" fill="#fbbf24" stroke="#090d16" strokeWidth="1.5" />
+          <circle cx="26.5" cy="29.5" r="1.6" fill="#090d16" />
+          <circle cx="37.5" cy="29.5" r="1.6" fill="#090d16" />
+          <path d="M29.8 34.5L32 39L34.2 34.5Z" fill="#f97316" stroke="#090d16" strokeWidth="1.1" strokeLinejoin="round" />
+        </>
+      ) : kind === 'reindeer' ? (
+        <>
+          <path
+            d="M22 25L16 14M19 19.5L24 16M42 25L48 14M45 19.5L40 16"
+            stroke="#fef3c7"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <ellipse cx="32" cy="34.5" rx="11.5" ry="12" fill="#b45309" stroke="#090d16" strokeWidth="2.2" />
+          <ellipse cx="32" cy="40.5" rx="7.5" ry="5.5" fill="#fde68a" />
+          <circle cx="27.5" cy="31" r="1.7" fill="#090d16" />
+          <circle cx="36.5" cy="31" r="1.7" fill="#090d16" />
+          <circle cx="32" cy="39.5" r="3" fill="#dc2626" stroke="#090d16" strokeWidth="1.2" />
+        </>
+      ) : kind === 'elf' ? (
+        <>
+          <circle cx="32" cy="37" r="10.5" fill="#fde68a" stroke="#090d16" strokeWidth="2.1" />
+          <path d="M21.5 34L17 31.5L21.5 38Z" fill="#fde68a" stroke="#090d16" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M42.5 34L47 31.5L42.5 38Z" fill="#fde68a" stroke="#090d16" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="28" cy="35.5" r="1.5" fill="#090d16" />
+          <circle cx="36" cy="35.5" r="1.5" fill="#090d16" />
+          <path d="M28.5 40.5C30.2 42.5 33.8 42.5 35.5 40.5" stroke="#090d16" strokeWidth="1.8" strokeLinecap="round" />
+          <path
+            d="M21 29C24 18 31 12 43 14C39 20 40 25 43 29H21Z"
+            fill="#16a34a"
+            stroke="#090d16"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <path d="M20 29H44" stroke="#dc2626" strokeWidth="4" strokeLinecap="round" />
+          <circle cx="43.5" cy="14" r="3" fill="#fde047" stroke="#090d16" strokeWidth="1.5" />
+        </>
+      ) : kind === 'snowman' ? (
+        <>
+          <circle cx="32" cy="37" r="11.5" fill="#f0f9ff" stroke="#090d16" strokeWidth="2.2" />
+          <path d="M20 26.5H44" stroke="#090d16" strokeWidth="3.6" strokeLinecap="round" />
+          <rect x="24" y="15" width="16" height="10.5" rx="2" fill="#1e293b" stroke="#090d16" strokeWidth="2" />
+          <path d="M24.5 23.5H39.5" stroke="#dc2626" strokeWidth="2.8" />
+          <circle cx="28" cy="34" r="1.6" fill="#090d16" />
+          <circle cx="36" cy="34" r="1.6" fill="#090d16" />
+          <path d="M32 36.5L41.5 38.5L32 40.5Z" fill="#fb923c" stroke="#090d16" strokeWidth="1.2" strokeLinejoin="round" />
+        </>
+      ) : kind === 'campfire' ? (
+        <>
+          <path
+            d="M32 14C36.8 19.8 41.5 24.8 41.5 31.2C41.5 36.8 37.3 41 32 41C26.7 41 22.5 36.8 22.5 31.2C22.5 27.1 24.7 23.6 27.3 20.5C27.9 23.4 29.6 25 31.1 25.4C30.7 21.3 31.3 17.5 32 14Z"
+            fill="#fb923c"
+            stroke="#090d16"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M32 25.4C34.7 28.3 36.3 30.6 36.3 33.4C36.3 35.9 34.4 37.9 32 37.9C29.6 37.9 27.7 35.9 27.7 33.4C27.7 31.1 29.1 28.7 32 25.4Z"
+            fill="#fde047"
+          />
+          <path d="M19 47.5L45 42.2M19 42.2L45 47.5" stroke="#090d16" strokeWidth="5.6" strokeLinecap="round" />
+          <path d="M19 47.5L45 42.2M19 42.2L45 47.5" stroke="#b45309" strokeWidth="3.2" strokeLinecap="round" />
+        </>
+      ) : kind === 'bench' ? (
+        <>
+          <rect x="17" y="21" width="30" height="7" rx="1.8" fill="#d97706" stroke="#090d16" strokeWidth="2.1" />
+          <rect x="15" y="32" width="34" height="6" rx="1.6" fill="#f59e0b" stroke="#090d16" strokeWidth="2.1" />
+          <path d="M19.5 28V32M44.5 28V32M19.5 38V47M44.5 38V47" stroke="#e2e8f0" strokeWidth="2.8" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <path d="M27 36L20 50M33 36L40 50M30 35V49" stroke="#090d16" strokeWidth="4.2" strokeLinecap="round" />
+          <path d="M27 36L20 50M33 36L40 50M30 35V49" stroke="#e2e8f0" strokeWidth="2.2" strokeLinecap="round" />
+          <g transform="rotate(-24 31 30)">
+            <rect x="14" y="25" width="31" height="9" rx="2.5" fill="#eab308" stroke="#090d16" strokeWidth="2.2" />
+            <rect x="39" y="24" width="8" height="11" rx="2" fill="#38bdf8" stroke="#090d16" strokeWidth="2" />
+            <rect x="11" y="27" width="5" height="5" rx="1" fill="#1e293b" stroke="#090d16" strokeWidth="1.6" />
+          </g>
+          <path d="M47 13L48.4 16.6L52 18L48.4 19.4L47 23L45.6 19.4L42 18L45.6 16.6Z" fill="#fde047" stroke="#090d16" strokeWidth="1.2" />
+        </>
+      )}
+    </g>
+  );
+}
+
+function SnowballSvgGlyph({
+  offsetX = 0,
+  offsetY = 0,
+  scale = 1,
+}: {
+  offsetX?: number;
+  offsetY?: number;
+  scale?: number;
+}) {
+  return (
+    <g transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
+      <circle cx="32" cy="32" r="14.5" fill="#e0f2fe" stroke="#090d16" strokeWidth="2.3" />
+      <path d="M23 26.5C25 22 30 20 35 21.5" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M25.5 38C29.5 41.5 36.5 41 40.5 36" stroke="#7dd3fc" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="28" cy="31" r="1.6" fill="#bae6fd" />
+    </g>
+  );
+}
+
+function StowPocketSvgIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className={className}>
+      {/* Curved pouch/tray base */}
+      <path
+        d="M6.5 16.5V19.5C6.5 21.7 8.3 23.5 10.5 23.5H17.5C19.7 23.5 21.5 21.7 21.5 19.5V16.5"
+        stroke="#fde68a"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Downward stow arrow */}
+      <path
+        d="M14 5.5V17.2M9.5 13L14 17.8L18.5 13"
+        stroke="#fef08a"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function LeftMouseLookPrompt() {
+  return (
+    <div className="pointer-events-auto flex items-center gap-3 rounded-full border-2 border-amber-300 bg-gradient-to-r from-[#0b2432]/95 via-[#0c2a3b]/95 to-[#0b2432]/95 px-4 py-2 shadow-[0_8px_30px_rgba(0,0,0,0.8),0_0_20px_rgba(245,158,11,0.3)] transition-transform hover:scale-105 active:scale-95 cursor-pointer">
+      {/* Left-click Mouse + Look Arrows SVG */}
+      <svg viewBox="0 0 72 44" fill="none" aria-hidden="true" className="h-8 w-12">
+        {/* Click sparks on left button */}
+        <g className="animate-pulse">
+          <path d="M10.5 6.5L7.8 3.8M6.8 10.2L3.2 9.2M6.5 14.5L3.5 16" stroke="#090d16" strokeWidth="3" strokeLinecap="round" />
+          <path d="M10.5 6.5L7.8 3.8M6.8 10.2L3.2 9.2M6.5 14.5L3.5 16" stroke="#fef08a" strokeWidth="1.7" strokeLinecap="round" />
+        </g>
+        {/* Mouse chassis */}
+        <rect x="11" y="9" width="23" height="31" rx="11.5" fill="#0f172a" stroke="#e2e8f0" strokeWidth="1.6" />
+        {/* Left button illuminated amber */}
+        <path d="M12.1 20.5V19.5A10.4 10.4 0 0 1 21.7 10.2V20.5H12.1Z" fill="#f59e0b" stroke="#fef9c3" strokeWidth="1" />
+        {/* Right button muted */}
+        <path d="M23.3 10.2A10.4 10.4 0 0 1 32.9 19.5V20.5H23.3V10.2Z" fill="#1e293b" />
+        <line x1="22.5" y1="9.8" x2="22.5" y2="21.2" stroke="#090d16" strokeWidth="1.5" />
+        <line x1="11.8" y1="21.2" x2="33.2" y2="21.2" stroke="#94a3b8" strokeOpacity="0.65" strokeWidth="1.1" />
+        <rect x="20.8" y="12.6" width="3.4" height="6.2" rx="1.7" fill="#f8fafc" stroke="#090d16" strokeWidth="1.1" />
+        {/* Camera look / pan arrows */}
+        <path d="M54 11V33M43 22H65" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M51 14L54 10L57 14M51 30L54 34L57 30M46 19L42 22L46 25M62 19L66 22L62 25" stroke="#fef08a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="54" cy="22" r="2.8" fill="#fef08a" stroke="#090d16" strokeWidth="1.2" />
+      </svg>
+
+      <span aria-hidden="true" className="hidden sm:block h-5 w-px bg-amber-300/35" />
+
+      {/* Esc -> Unlocked Mouse SVG */}
+      <span className="hidden sm:inline-flex items-center gap-1.5">
+        <kbd className="rounded border border-amber-300/50 bg-[#06141c] px-1.5 py-0.5 font-mono text-[11px] font-bold text-amber-200">
+          Esc
+        </kbd>
+        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className="h-5 w-5">
+          <path d="M6 5L12.5 22L15.4 15.6L21.8 12.7L6 5Z" fill="#e2e8f0" stroke="#090d16" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M18 18L24 24M24 19.5V24H19.5" stroke="#fde047" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
+function HoverTargetVisualBadge({ target }: { target: HoverTargetInfo }) {
+  return (
+    <div className="rounded-full border border-amber-300/45 bg-gradient-to-b from-[#23160d]/95 via-[#101c25]/95 to-[#070f16]/96 p-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(254,240,138,0.22)]">
+      <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-10 w-10">
+        {target.kind === 'pickup' ? (
+          <>
+            <VillageItemSvgGlyph item={target.item} offsetX={2} offsetY={-2} scale={0.95} />
+            <path
+              d="M14 40C16.8 35.5 22.5 35 25.5 38.5L31.5 35.5C33.5 34.5 35.5 36.8 33.7 38.8L29 44C26.5 46.8 22.7 48.2 18.7 47.6L13.5 46.8L14 40Z"
+              fill="#fde68a"
+              stroke="#090d16"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+          </>
+        ) : target.kind === 'give' ? (
+          <>
+            <ActorTargetSvgGlyph kind={target.target} offsetX={-4} offsetY={2} scale={0.82} />
+            <VillageItemSvgGlyph item={target.item} offsetX={24} offsetY={16} scale={0.65} />
+          </>
+        ) : target.kind === 'mount' ? (
+          <>
+            <ActorTargetSvgGlyph kind="reindeer" offsetX={0} offsetY={-4} scale={0.84} />
+            <path d="M23 51L32 42L41 51" stroke="#34d399" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+          </>
+        ) : target.kind === 'dismount' ? (
+          <>
+            <ActorTargetSvgGlyph kind="reindeer" offsetX={0} offsetY={-6} scale={0.8} />
+            <path d="M32 37V50M24 44L32 52L40 44" stroke="#38bdf8" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+          </>
+        ) : target.kind === 'pet' ? (
+          <>
+            <ActorTargetSvgGlyph kind={target.target} offsetX={-3} offsetY={4} scale={0.86} />
+            <path
+              d="M47 34C47 34 40.5 30 40.5 25.8C40.5 23.4 42.5 21.8 44.5 21.8C45.8 21.8 46.7 22.6 47 23.6C47.3 22.6 48.2 21.8 49.5 21.8C51.5 21.8 53.5 23.4 53.5 25.8C53.5 30 47 34 47 34Z"
+              fill="#f43f5e"
+              stroke="#090d16"
+              strokeWidth="1.8"
+            />
+          </>
+        ) : target.kind === 'talk' ? (
+          <>
+            <ActorTargetSvgGlyph kind={target.target} offsetX={-4} offsetY={4} scale={0.84} />
+            <path
+              d="M35 14C35 11.8 36.8 10 39 10H52C54.2 10 56 11.8 56 14V23C56 25.2 54.2 27 52 27H43L37.5 31.5V27C36 26.5 35 25 35 23V14Z"
+              fill="#e0f2fe"
+              stroke="#090d16"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <circle cx="41" cy="18.5" r="1.6" fill="#0284c7" />
+            <circle cx="45.5" cy="18.5" r="1.6" fill="#0284c7" />
+            <circle cx="50" cy="18.5" r="1.6" fill="#0284c7" />
+          </>
+        ) : target.kind === 'telescope' ? (
+          <ActorTargetSvgGlyph kind="telescope" />
+        ) : target.kind === 'campfire' ? (
+          <>
+            <ActorTargetSvgGlyph kind="campfire" offsetX={0} offsetY={target.active ? -3 : 0} scale={0.92} />
+            {target.active && (
+              <path d="M24 52L32 45L40 52" stroke="#38bdf8" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+            )}
+          </>
+        ) : (
+          <>
+            <ActorTargetSvgGlyph kind="bench" offsetX={0} offsetY={-3} scale={0.92} />
+            <path
+              d={target.sitting ? 'M25 50L32 43L39 50' : 'M25 44L32 51L39 44'}
+              stroke={target.sitting ? '#38bdf8' : '#fde047'}
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+}
+
+function VisualToastPill({ toast }: { toast: VisualToastInfo }) {
+  return (
+    <div className="rounded-full bg-gradient-to-b from-[#fef08a]/80 via-[#b45309]/65 to-[#451a03]/85 p-[1.5px] shadow-[0_12px_28px_rgba(0,0,0,0.78)]">
+      <div className="relative flex items-center justify-center gap-2 rounded-full border border-black/50 bg-gradient-to-b from-[#23160d]/95 via-[#101c25]/95 to-[#070f16]/96 px-3.5 py-1.5 shadow-[inset_0_1px_0_rgba(254,240,138,0.22)]">
+        {toast.kind === 'pickup' ? (
+          <>
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-8 w-8">
+              <VillageItemSvgGlyph item={toast.item} />
+            </svg>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="h-4 w-4 text-amber-300">
+              <path d="M4 12H19M14 7L19 12L14 17" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <div className="flex items-center gap-1">
+              {toast.targets.map((actor) => (
+                <svg key={actor} viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-7 w-7">
+                  <ActorTargetSvgGlyph kind={actor} />
+                </svg>
+              ))}
+            </div>
+          </>
+        ) : toast.kind === 'loved' ? (
+          <>
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-8 w-8">
+              <ActorTargetSvgGlyph kind={toast.target} />
+            </svg>
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-7 w-7">
+              <VillageItemSvgGlyph item={toast.item} />
+            </svg>
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className="h-6 w-6">
+              <path
+                d="M16 27C16 27 6 20.6 6 13.4C6 9.5 9.1 6.8 12.4 6.8C14.3 6.8 15.5 7.9 16 9.3C16.5 7.9 17.7 6.8 19.6 6.8C22.9 6.8 26 9.5 26 13.4C26 20.6 16 27 16 27Z"
+                fill="#f43f5e"
+                stroke="#090d16"
+                strokeWidth="1.8"
+              />
+            </svg>
+            {typeof toast.trustLevel === 'number' && (
+              <div className="ml-0.5 flex items-center gap-0.5 border-l border-amber-300/30 pl-2">
+                {[1, 2, 3].map((idx) => (
+                  <svg key={idx} viewBox="0 0 24 24" fill="none" aria-hidden="true" className="h-4 w-4">
+                    <path
+                      d="M12 2.8L14.8 8.6L21.2 9.5L16.6 14L17.7 20.4L12 17.4L6.3 20.4L7.4 14L2.8 9.5L9.2 8.6Z"
+                      fill={idx <= toast.trustLevel! ? '#fbbf24' : '#1e293b'}
+                      stroke={idx <= toast.trustLevel! ? '#fef08a' : '#475569'}
+                      strokeWidth="1.6"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ))}
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="ml-0.5 h-4 w-4">
+                  <path d="M13 2L5 14H12L11 22L19 10H12L13 2Z" fill="#38bdf8" stroke="#090d16" strokeWidth="1.5" strokeLinejoin="round" />
+                </svg>
+              </div>
+            )}
+          </>
+        ) : toast.kind === 'rejected' ? (
+          <>
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-8 w-8">
+              <ActorTargetSvgGlyph kind={toast.target} />
+            </svg>
+            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className="h-5 w-5">
+              <circle cx="14" cy="14" r="11" fill="#451a03" stroke="#fbbf24" strokeWidth="1.8" />
+              <path d="M11 10.8C11 9.1 12.3 8 14 8C15.7 8 17 9.1 17 10.6C17 12 15.8 12.6 14.8 13.3C14.2 13.7 14 14.2 14 15.2" stroke="#fef08a" strokeWidth="2.1" strokeLinecap="round" />
+              <circle cx="14" cy="18.8" r="1.3" fill="#fef08a" />
+            </svg>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="h-4 w-4 text-amber-300">
+              <path d="M4 12H19M14 7L19 12L14 17" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <div className="flex items-center gap-1">
+              {toast.preferred.map((it) => (
+                <svg key={it} viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-7 w-7">
+                  <VillageItemSvgGlyph item={it} />
+                </svg>
+              ))}
+            </div>
+          </>
+        ) : toast.kind === 'pet' ? (
+          <>
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-8 w-8">
+              <ActorTargetSvgGlyph kind={toast.target} />
+            </svg>
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className="h-6 w-6">
+              <path
+                d="M16 27C16 27 6 20.6 6 13.4C6 9.5 9.1 6.8 12.4 6.8C14.3 6.8 15.5 7.9 16 9.3C16.5 7.9 17.7 6.8 19.6 6.8C22.9 6.8 26 9.5 26 13.4C26 20.6 16 27 16 27Z"
+                fill="#f43f5e"
+                stroke="#090d16"
+                strokeWidth="1.8"
+              />
+            </svg>
+          </>
+        ) : toast.kind === 'warm' ? (
+          <>
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-8 w-8">
+              <ActorTargetSvgGlyph kind="campfire" />
+            </svg>
+            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className="h-6 w-6">
+              {toast.done ? (
+                <path
+                  d="M14 4L16.3 10.7L23 13L16.3 15.3L14 22L11.7 15.3L5 13L11.7 10.7Z"
+                  fill="#fde047"
+                  stroke="#090d16"
+                  strokeWidth="1.5"
+                />
+              ) : (
+                <>
+                  <path d="M8.5 22V12.5C8.5 11.4 9.4 10.5 10.5 10.5C11.6 10.5 12.5 11.4 12.5 12.5V17.5" stroke="#fde68a" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M15.5 22V12.5C15.5 11.4 16.4 10.5 17.5 10.5C18.6 10.5 19.5 11.4 19.5 12.5V17.5" stroke="#fde68a" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M10.5 6.5C12 4.5 16 4.5 17.5 6.5" stroke="#fb923c" strokeWidth="2" strokeLinecap="round" />
+                </>
+              )}
+            </svg>
+          </>
+        ) : (
+          <>
+            <StowPocketSvgIcon className="h-6 w-6" />
+            <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-7 w-7">
+              <SnowballSvgGlyph />
+            </svg>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MobileActionVisualIcon({ prompt }: { prompt: ReindeerPromptInfo }) {
+  const isOfferingTreat = prompt.heldItem !== 'snowball';
+  const offeredItem = isOfferingTreat ? (prompt.heldItem as VillagePickupItem) : null;
 
   return (
-    <span
-      role="tooltip"
-      className={`pointer-events-none hidden [@media(hover:hover)]:block opacity-0 translate-y-1 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0 absolute top-[calc(100%+12px)] z-30 w-56 max-w-[calc(100vw-2rem)] ${posClass}`}
-    >
-      <span className="relative block rounded-xl bg-gradient-to-b from-[#fef08a]/75 via-[#b45309]/60 to-[#451a03]/85 p-[1.2px] shadow-[0_14px_30px_rgba(0,0,0,0.82)]">
-        {/* Top brass diamond pointer */}
-        <span
-          aria-hidden="true"
-          className={`absolute -top-[5px] h-2.5 w-2.5 rotate-45 border-t border-l border-amber-300/75 bg-[#23160d] ${notchClass}`}
-        />
-        <span className="relative block overflow-hidden rounded-[10.8px] border border-black/55 bg-gradient-to-b from-[#23160d] via-[#101c25] to-[#070f16] px-3 py-2 text-left shadow-[inset_0_1px_0_rgba(254,240,138,0.22)]">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-white/[0.06] to-transparent"
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-10 w-10">
+      {prompt.aimedTelescope ? (
+        <ActorTargetSvgGlyph kind="telescope" />
+      ) : prompt.mountedName ? (
+        <>
+          <ActorTargetSvgGlyph kind="reindeer" offsetX={0} offsetY={-6} scale={0.8} />
+          <path d="M32 37V50M24 44L32 52L40 44" stroke="#38bdf8" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : prompt.isWarming ? (
+        <>
+          <ActorTargetSvgGlyph kind="campfire" offsetX={0} offsetY={-3} scale={0.86} />
+          <path d="M24 52L32 45L40 52" stroke="#38bdf8" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : prompt.aimedCampfire ? (
+        <ActorTargetSvgGlyph kind="campfire" />
+      ) : prompt.aimedElf ? (
+        offeredItem ? (
+          <>
+            <ActorTargetSvgGlyph kind="elf" offsetX={-5} offsetY={2} scale={0.82} />
+            <VillageItemSvgGlyph item={offeredItem} offsetX={24} offsetY={16} scale={0.65} />
+          </>
+        ) : (
+          <>
+            <ActorTargetSvgGlyph kind="elf" offsetX={-5} offsetY={4} scale={0.82} />
+            <path d="M35 14C35 11.8 36.8 10 39 10H52C54.2 10 56 11.8 56 14V23C56 25.2 54.2 27 52 27H43L37.5 31.5V27C36 26.5 35 25 35 23V14Z" fill="#e0f2fe" stroke="#090d16" strokeWidth="2" />
+            <circle cx="41" cy="18.5" r="1.6" fill="#0284c7" />
+            <circle cx="45.5" cy="18.5" r="1.6" fill="#0284c7" />
+            <circle cx="50" cy="18.5" r="1.6" fill="#0284c7" />
+          </>
+        )
+      ) : prompt.aimedOwl ? (
+        offeredItem ? (
+          <>
+            <ActorTargetSvgGlyph kind="owl" offsetX={-5} offsetY={2} scale={0.82} />
+            <VillageItemSvgGlyph item={offeredItem} offsetX={24} offsetY={16} scale={0.65} />
+          </>
+        ) : (
+          <>
+            <ActorTargetSvgGlyph kind="owl" offsetX={-5} offsetY={4} scale={0.82} />
+            <path d="M35 14C35 11.8 36.8 10 39 10H52C54.2 10 56 11.8 56 14V23C56 25.2 54.2 27 52 27H43L37.5 31.5V27C36 26.5 35 25 35 23V14Z" fill="#fffbeb" stroke="#090d16" strokeWidth="2" />
+            <path d="M45.5 14L46.7 17.3L50 18.5L46.7 19.7L45.5 23L44.3 19.7L41 18.5L44.3 17.3Z" fill="#f59e0b" />
+          </>
+        )
+      ) : prompt.aimedSnowman ? (
+        offeredItem ? (
+          <>
+            <ActorTargetSvgGlyph kind="snowman" offsetX={-5} offsetY={2} scale={0.82} />
+            <VillageItemSvgGlyph item={offeredItem} offsetX={24} offsetY={16} scale={0.65} />
+          </>
+        ) : (
+          <>
+            <ActorTargetSvgGlyph kind="snowman" offsetX={-5} offsetY={4} scale={0.82} />
+            <path d="M35 14C35 11.8 36.8 10 39 10H52C54.2 10 56 11.8 56 14V23C56 25.2 54.2 27 52 27H43L37.5 31.5V27C36 26.5 35 25 35 23V14Z" fill="#cffafe" stroke="#090d16" strokeWidth="2" />
+            <path d="M41.5 19.5C43 22 48 22 49.5 19.5" stroke="#0891b2" strokeWidth="2.1" strokeLinecap="round" />
+          </>
+        )
+      ) : prompt.pickupStationItem ? (
+        <>
+          <VillageItemSvgGlyph item={prompt.pickupStationItem} offsetX={2} offsetY={-2} scale={0.95} />
+          <path
+            d="M14 40C16.8 35.5 22.5 35 25.5 38.5L31.5 35.5C33.5 34.5 35.5 36.8 33.7 38.8L29 44C26.5 46.8 22.7 48.2 18.7 47.6L13.5 46.8L14 40Z"
+            fill="#fde68a"
+            stroke="#090d16"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
           />
-          <span className="relative flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold tracking-wide text-amber-100">
-              {title}
-            </span>
-            <kbd className="inline-flex items-center justify-center rounded-[5px] border border-amber-300/55 bg-gradient-to-b from-[#362310] via-[#1e1307] to-[#100a03] px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-amber-100 shadow-[inset_0_1px_0_rgba(254,240,138,0.24)]">
-              {shortcut}
-            </kbd>
-          </span>
-          <span className="relative mt-1 block text-[11px] font-normal leading-snug text-slate-200/90">
-            {description}
-          </span>
-        </span>
-      </span>
-    </span>
+        </>
+      ) : prompt.nearbyName ? (
+        offeredItem ? (
+          <>
+            <ActorTargetSvgGlyph kind="reindeer" offsetX={-5} offsetY={2} scale={0.82} />
+            <VillageItemSvgGlyph item={offeredItem} offsetX={24} offsetY={16} scale={0.65} />
+          </>
+        ) : (
+          <>
+            <ActorTargetSvgGlyph kind="reindeer" offsetX={0} offsetY={-4} scale={0.84} />
+            <path d="M23 51L32 42L41 51" stroke="#34d399" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
+          </>
+        )
+      ) : prompt.petAnimalKind ? (
+        offeredItem ? (
+          <>
+            <ActorTargetSvgGlyph kind={prompt.petAnimalKind} offsetX={-5} offsetY={2} scale={0.82} />
+            <VillageItemSvgGlyph item={offeredItem} offsetX={24} offsetY={16} scale={0.65} />
+          </>
+        ) : (
+          <>
+            <ActorTargetSvgGlyph kind={prompt.petAnimalKind} offsetX={-4} offsetY={4} scale={0.84} />
+            <path
+              d="M47 34C47 34 40.5 30 40.5 25.8C40.5 23.4 42.5 21.8 44.5 21.8C45.8 21.8 46.7 22.6 47 23.6C47.3 22.6 48.2 21.8 49.5 21.8C51.5 21.8 53.5 23.4 53.5 25.8C53.5 30 47 34 47 34Z"
+              fill="#f43f5e"
+              stroke="#090d16"
+              strokeWidth="1.8"
+            />
+          </>
+        )
+      ) : prompt.aimedBench ? (
+        <>
+          <ActorTargetSvgGlyph kind="bench" offsetX={0} offsetY={-4} scale={0.9} />
+          <path d="M25 45L32 52L39 45" stroke="#fde047" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : (
+        <>
+          <ActorTargetSvgGlyph kind="bench" offsetX={0} offsetY={-2} scale={0.9} />
+          <path d="M25 51L32 44L39 51" stroke="#38bdf8" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -833,29 +1312,6 @@ export default function App() {
   const [qualityMode, setQualityMode] = useState<RoletaQualityMode>(() => recommendedQuality);
   const [showFpsMeter, setShowFpsMeter] = useState(true);
   const [fps, setFps] = useState(60);
-  const [fpsLimit, setFpsLimit] = useState<RoletaFpsLimit>(() => {
-    if (typeof window === 'undefined') return 'unlimited';
-    const saved = localStorage.getItem('roleta_fps_limit');
-    if (
-      saved === 'unlimited' ||
-      saved === 'vsync' ||
-      saved === '144' ||
-      saved === '120' ||
-      saved === '60'
-    ) {
-      return saved;
-    }
-    return 'unlimited';
-  });
-
-  const handleFpsLimitChange = useCallback((limit: RoletaFpsLimit) => {
-    setFpsLimit(limit);
-    try {
-      localStorage.setItem('roleta_fps_limit', limit);
-    } catch {
-      // ignore
-    }
-  }, []);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1.0);
   const [musicMuted, setMusicMuted] = useState(false);
@@ -863,9 +1319,6 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('premios');
   const [removeSortedItem, setRemoveSortedItem] = useState(false);
-  const [modelVisibility, setModelVisibility] = useState<SceneModelVisibility>(() => ({
-    ...DEFAULT_SCENE_MODEL_VISIBILITY,
-  }));
   const [isPointerLocked, setIsPointerLocked] = useState(false);
   const [isDomeTransitioning, setIsDomeTransitioning] = useState(false);
   const [reindeerPrompt, setReindeerPrompt] = useState<ReindeerPromptInfo>({
@@ -894,11 +1347,9 @@ export default function App() {
     telescopePitchNorm: 0,
     telescopeZoom: 8,
     telescopeZoomPulse: 0,
-    hoverHint: null,
-    feedToast: null,
+    hoverTarget: null,
+    visualToast: null,
   });
-  const [fullscreenNotice, setFullscreenNotice] = useState<string | null>(null);
-  const fullscreenNoticeTimerRef = useRef<number | null>(null);
   const [snowHitActive, setSnowHitActive] = useState(false);
   const snowHitTimerRef = useRef<number | null>(null);
   const [globeShakeActive, setGlobeShakeActive] = useState(false);
@@ -979,38 +1430,6 @@ export default function App() {
       setSlices((prev) => prev.filter((s) => s.id !== result.id));
     }
   }, [removeSortedItem, slices.length]);
-
-  const handleToggleModelVisibility = useCallback((id: SceneModelId) => {
-    roletaAudio.playUiClick();
-    setModelVisibility((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  }, []);
-
-  const handleSetAllModelsVisible = useCallback((visible: boolean) => {
-    roletaAudio.playUiClick();
-    setModelVisibility((prev) => {
-      const next = { ...prev };
-      for (const key of Object.keys(next) as SceneModelId[]) {
-        next[key] = visible;
-      }
-      return next;
-    });
-  }, []);
-
-  const handleSetSectionModelsVisible = useCallback((sectionTitle: string, visible: boolean) => {
-    roletaAudio.playUiClick();
-    const section = SCENE_MODEL_SECTIONS.find((s) => s.title === sectionTitle);
-    if (!section) return;
-    setModelVisibility((prev) => {
-      const next = { ...prev };
-      for (let i = 0; i < section.items.length; i++) {
-        next[section.items[i].id] = visible;
-      }
-      return next;
-    });
-  }, []);
 
   const canCaptureDesktopPointer = useCallback(() => {
     if (typeof window === 'undefined') return false;
@@ -1125,17 +1544,6 @@ export default function App() {
     }, 650);
   }, []);
 
-  const showFullscreenNotice = useCallback((msg: string) => {
-    if (fullscreenNoticeTimerRef.current !== null) {
-      window.clearTimeout(fullscreenNoticeTimerRef.current);
-    }
-    setFullscreenNotice(msg);
-    fullscreenNoticeTimerRef.current = window.setTimeout(() => {
-      setFullscreenNotice(null);
-      fullscreenNoticeTimerRef.current = null;
-    }, 4200);
-  }, []);
-
   const handleToggleFullscreen = useCallback(() => {
     const doc = document as unknown as {
       fullscreenEnabled?: boolean;
@@ -1180,14 +1588,6 @@ export default function App() {
 
     const tryRequest = (idx: number) => {
       if (idx >= targets.length) {
-        const isIos =
-          typeof navigator !== 'undefined' &&
-          /iPad|iPhone|iPod/.test(navigator.userAgent);
-        showFullscreenNotice(
-          isIos
-            ? 'No iPhone/iPad, use Compartilhar → Adicionar à Tela de Início para tela cheia.'
-            : 'Tela cheia bloqueada nesta janela. Pressione F11 ou abra o app em uma nova aba.'
-        );
         return;
       }
 
@@ -1217,37 +1617,30 @@ export default function App() {
 
     tryRequest(0);
     roletaAudio.playUiClick();
-  }, [getActiveFullscreenElement, showFullscreenNotice]);
+  }, [getActiveFullscreenElement]);
 
   useEffect(() => {
     const updateFullscreenState = () => {
       setIsFullscreen(Boolean(getActiveFullscreenElement()));
     };
-    const onFullscreenError = () => {
-      updateFullscreenState();
-      showFullscreenNotice('Não foi possível ativar a tela cheia nesta janela. Tente F11 ou abrir em nova aba.');
-    };
     document.addEventListener('fullscreenchange', updateFullscreenState);
     document.addEventListener('webkitfullscreenchange', updateFullscreenState);
     document.addEventListener('mozfullscreenchange', updateFullscreenState);
     document.addEventListener('MSFullscreenChange', updateFullscreenState);
-    document.addEventListener('fullscreenerror', onFullscreenError);
-    document.addEventListener('webkitfullscreenerror', onFullscreenError);
+    document.addEventListener('fullscreenerror', updateFullscreenState);
+    document.addEventListener('webkitfullscreenerror', updateFullscreenState);
     return () => {
       document.removeEventListener('fullscreenchange', updateFullscreenState);
       document.removeEventListener('webkitfullscreenchange', updateFullscreenState);
       document.removeEventListener('mozfullscreenchange', updateFullscreenState);
       document.removeEventListener('MSFullscreenChange', updateFullscreenState);
-      document.removeEventListener('fullscreenerror', onFullscreenError);
-      document.removeEventListener('webkitfullscreenerror', onFullscreenError);
-      if (fullscreenNoticeTimerRef.current !== null) {
-        window.clearTimeout(fullscreenNoticeTimerRef.current);
-      }
+      document.removeEventListener('fullscreenerror', updateFullscreenState);
+      document.removeEventListener('webkitfullscreenerror', updateFullscreenState);
       if (snowHitTimerRef.current !== null) {
         window.clearTimeout(snowHitTimerRef.current);
       }
     };
-  }, [getActiveFullscreenElement, showFullscreenNotice]);
+  }, [getActiveFullscreenElement]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1286,24 +1679,6 @@ export default function App() {
             if (document.pointerLockElement) {
               document.exitPointerLock?.();
             }
-            setSettingsOpen(true);
-          }
-        }
-        return;
-      }
-
-      // Toggle 3D models tab with shortcut 'B'
-      if (e.code === 'KeyB' || e.key === 'b' || e.key === 'B') {
-        e.preventDefault();
-        if (!e.repeat && !isPortrait) {
-          roletaAudio.playUiClick();
-          if (settingsOpen && settingsTab === 'modelos') {
-            handleCloseSettings();
-          } else {
-            if (document.pointerLockElement) {
-              document.exitPointerLock?.();
-            }
-            setSettingsTab('modelos');
             setSettingsOpen(true);
           }
         }
@@ -1396,10 +1771,8 @@ export default function App() {
         winner={winner}
         cameraMode={cameraMode}
         qualityMode={qualityMode}
-        fpsLimit={fpsLimit}
         lookSensitivity={lookSensitivity}
         uiBlocked={settingsOpen || isPortrait}
-        modelVisibility={modelVisibility}
         onSpinStart={handleSpinStart}
         onSpinComplete={handleSpinComplete}
         onHubClick={() => {
@@ -1442,23 +1815,29 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Landscape Recommendation Overlay */}
+      {/* Mobile Landscape Visual Recommendation Overlay */}
       {isPortrait && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 p-6 select-none">
-          <div className="max-w-md text-center rounded-2xl border border-amber-400/40 bg-[#0a1b24] p-6 shadow-2xl">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#7c1616] text-amber-300 border border-amber-400/50">
-              <span className="text-2xl">📱↔️</span>
-            </div>
-            <h2 className="text-xl font-bold text-white mb-2">Modo Paisagem Recomendado</h2>
-            <p className="text-sm text-slate-300 mb-6">
-              Para uma experiência ideal no celular, vire o aparelho para a horizontal (modo paisagem). Assim você terá espaço perfeito para a vila 3D e os controles!
-            </p>
+          <div className="flex flex-col items-center gap-6 rounded-3xl border border-amber-400/40 bg-[#0a1b24] p-7 shadow-2xl">
+            <svg viewBox="0 0 120 72" fill="none" aria-hidden="true" className="h-20 w-32">
+              {/* Vertical phone silhouette (faded) */}
+              <rect x="10" y="10" width="26" height="48" rx="5" fill="#0f2938" stroke="#64748b" strokeWidth="2.2" />
+              <circle cx="23" cy="52" r="2" fill="#64748b" />
+              {/* Curved rotation arrow */}
+              <path d="M42 20C50 12 64 12 72 20" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round" />
+              <path d="M67 21L73.5 21.5L72.5 15" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              {/* Horizontal phone silhouette (highlighted) */}
+              <rect x="58" y="30" width="52" height="30" rx="5" fill="#163b4f" stroke="#fde047" strokeWidth="2.4" />
+              <circle cx="104" cy="45" r="2.2" fill="#fde047" />
+              <rect x="64" y="35" width="34" height="20" rx="2" fill="#0ea5e9" fillOpacity="0.28" />
+            </svg>
             <button
               type="button"
+              aria-label="Continuar"
               onClick={() => setDismissedPortraitNotice(true)}
-              className="w-full rounded-xl bg-gradient-to-r from-[#7c1616] to-[#991b1b] py-3 text-sm font-semibold text-amber-100 shadow-lg border border-amber-400/40 hover:brightness-110 transition-all"
+              className="flex h-12 w-24 items-center justify-center rounded-full bg-gradient-to-r from-[#7c1616] to-[#991b1b] text-amber-100 shadow-lg border border-amber-400/50 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
             >
-              Continuar Assim Mesmo
+              <Check className="h-6 w-6 text-amber-200" />
             </button>
           </div>
         </div>
@@ -1467,16 +1846,16 @@ export default function App() {
       {/* Mobile On-Screen PUBG-Style First-Person Controls */}
       {isMobile && cameraMode === 'firstPerson' && !isDomeTransitioning && !settingsOpen && !isPortrait && (
         <>
-          {/* Bottom-Left Analog Virtual Joystick */}
-          <div className="pointer-events-auto fixed bottom-[max(calc(1rem+5px),calc(env(safe-area-inset-bottom)+5px))] left-[max(calc(1.1rem+5px),calc(env(safe-area-inset-left)+5px))] z-20 select-none touch-none">
+          {/* Bottom-Left Analog Virtual Joystick (comfortable thumb rest inset) */}
+          <div className="pointer-events-auto fixed bottom-[max(1.65rem,calc(env(safe-area-inset-bottom)+1.15rem))] left-[max(1.85rem,calc(env(safe-area-inset-left)+1.25rem))] z-20 select-none touch-none">
             <PubgJoystick
               compact={isCompactHeight}
               onChange={(x, y) => viewportRef.current?.setFirstPersonMoveStick(x, y)}
             />
           </div>
 
-          {/* Bottom-Right Thumb Arc: Jump + Snowball Throw (+30% size, +5px edge inset) */}
-          <div className="pointer-events-none fixed bottom-[max(calc(1.1rem+5px),calc(env(safe-area-inset-bottom)+5px))] right-[max(calc(1.25rem+5px),calc(env(safe-area-inset-right)+5px))] z-20 select-none">
+          {/* Bottom-Right Ergonomic Thumb Arc: Jump + Snowball Throw (+40% size) + Contextual Interact */}
+          <div className="pointer-events-none fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1.05rem))] right-[max(1.85rem,calc(env(safe-area-inset-right)+1.25rem))] z-20 select-none">
             {!reindeerPrompt.telescopeActive && (
               <>
                 <button
@@ -1489,13 +1868,12 @@ export default function App() {
                   }}
                   className={`pointer-events-auto absolute flex items-center justify-center rounded-full border border-white/40 bg-[#091821]/75 text-amber-100 shadow-lg active:scale-95 active:border-amber-300 active:bg-[#7c1616]/90 transition-transform touch-none ${
                     isCompactHeight
-                      ? '-top-[83px] -left-[62px] h-[62px] w-[62px]'
-                      : '-top-[104px] -left-[73px] h-[73px] w-[73px]'
+                      ? '-top-[44px] -left-[94px] h-[87px] w-[87px]'
+                      : '-top-[52px] -left-[108px] h-[102px] w-[102px]'
                   }`}
-                  title="Pular"
                   aria-label="Pular"
                 >
-                  <ArrowUp className={isCompactHeight ? 'h-[26px] w-[26px]' : 'h-[31px] w-[31px]'} />
+                  <ArrowUp className={isCompactHeight ? 'h-[36px] w-[36px]' : 'h-[43px] w-[43px]'} />
                 </button>
 
                 <button
@@ -1508,13 +1886,14 @@ export default function App() {
                   }}
                   className={`pointer-events-auto flex items-center justify-center rounded-full border-2 border-amber-300 bg-gradient-to-br from-[#7c1616] to-[#991b1b] shadow-xl active:scale-95 transition-transform touch-none ${
                     isCompactHeight
-                      ? 'h-[73px] w-[73px] text-[26px]'
-                      : 'h-[83px] w-[83px] text-[31px]'
+                      ? 'h-[102px] w-[102px]'
+                      : 'h-[116px] w-[116px]'
                   }`}
-                  title="Jogar Bola de Neve"
                   aria-label="Jogar Bola de Neve"
                 >
-                  ❄️
+                  <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={isCompactHeight ? 'h-[56px] w-[56px]' : 'h-[67px] w-[67px]'}>
+                    <SnowballSvgGlyph />
+                  </svg>
                 </button>
               </>
             )}
@@ -1531,114 +1910,7 @@ export default function App() {
                 reindeerPrompt.aimedBench ||
                 reindeerPrompt.isSitting ||
                 reindeerPrompt.aimedCampfire ||
-                reindeerPrompt.isWarming) && (() => {
-                const heldMeta =
-                  FESTIVE_HAND_ITEMS.find((it) => it.id === reindeerPrompt.heldItem) ??
-                  FESTIVE_HAND_ITEMS[0];
-                const pickupMeta = reindeerPrompt.pickupStationItem
-                  ? FESTIVE_HAND_ITEMS.find((it) => it.id === reindeerPrompt.pickupStationItem) ?? null
-                  : null;
-                const isOfferingTreat = reindeerPrompt.heldItem !== 'snowball';
-
-                const actionTitle = reindeerPrompt.aimedTelescope
-                  ? 'Olhar pelo telescópio'
-                  : reindeerPrompt.mountedName
-                    ? 'Descer da rena'
-                    : reindeerPrompt.isWarming
-                      ? 'Parar de aquecer as mãos'
-                      : reindeerPrompt.aimedCampfire
-                        ? 'Aquecer as mãos na fogueira'
-                        : reindeerPrompt.aimedElf
-                          ? isOfferingTreat
-                            ? `Entregar ${heldMeta.label} ao duende`
-                            : 'Pedir dica ao duende'
-                          : reindeerPrompt.aimedOwl
-                            ? isOfferingTreat
-                              ? `Dar ${heldMeta.label} para a coruja`
-                              : 'Ouvir curiosidade da coruja'
-                            : reindeerPrompt.aimedSnowman
-                              ? isOfferingTreat
-                                ? `Oferecer ${heldMeta.label}`
-                                : 'Ouvir piada do boneco de neve'
-                              : pickupMeta
-                                ? isOfferingTreat
-                                  ? `Trocar por ${pickupMeta.label}`
-                                  : `Pegar ${pickupMeta.label}`
-                                : reindeerPrompt.nearbyName && isOfferingTreat
-                                  ? `Dar ${heldMeta.label} para ${reindeerPrompt.nearbyName}`
-                                  : reindeerPrompt.nearbyName
-                                    ? `Montar em ${reindeerPrompt.nearbyName}`
-                                    : reindeerPrompt.petAnimalKind
-                                      ? isOfferingTreat
-                                        ? `Dar ${heldMeta.label} para ${reindeerPrompt.petAnimalLabel ?? 'animal'}`
-                                        : `Fazer carinho em ${reindeerPrompt.petAnimalLabel ?? 'animal'}`
-                                      : reindeerPrompt.aimedBench
-                                        ? `Sentar em ${reindeerPrompt.seatLabel ?? 'banco'}`
-                                        : 'Levantar do banco';
-
-                const actionEmoji = reindeerPrompt.aimedTelescope
-                  ? '🔭'
-                  : reindeerPrompt.mountedName
-                    ? '🦌'
-                    : reindeerPrompt.isWarming || reindeerPrompt.aimedCampfire
-                      ? '🔥'
-                      : isOfferingTreat &&
-                          (reindeerPrompt.aimedElf ||
-                            reindeerPrompt.aimedOwl ||
-                            reindeerPrompt.aimedSnowman ||
-                            reindeerPrompt.nearbyName ||
-                            reindeerPrompt.petAnimalKind)
-                        ? heldMeta.emoji
-                        : reindeerPrompt.aimedElf
-                          ? '🧝'
-                          : reindeerPrompt.aimedOwl
-                            ? '🦉'
-                            : reindeerPrompt.aimedSnowman
-                              ? '⛄'
-                              : pickupMeta
-                                ? pickupMeta.emoji
-                                : reindeerPrompt.nearbyName
-                                  ? '🦌'
-                                  : reindeerPrompt.petAnimalKind === 'fox'
-                                    ? '🦊'
-                                    : reindeerPrompt.petAnimalKind === 'bunny'
-                                      ? '🐰'
-                                      : reindeerPrompt.aimedBench
-                                        ? '🪑'
-                                        : '🚶';
-
-                const actionLabel = reindeerPrompt.aimedTelescope
-                  ? 'Telescópio'
-                  : reindeerPrompt.mountedName
-                    ? 'Descer'
-                    : reindeerPrompt.isWarming
-                      ? 'Afastar'
-                      : reindeerPrompt.aimedCampfire
-                        ? 'Aquecer'
-                        : isOfferingTreat &&
-                            (reindeerPrompt.aimedElf ||
-                              reindeerPrompt.aimedOwl ||
-                              reindeerPrompt.aimedSnowman ||
-                              reindeerPrompt.nearbyName ||
-                              reindeerPrompt.petAnimalKind)
-                          ? `Dar ${heldMeta.shortLabel}`
-                          : reindeerPrompt.aimedElf
-                            ? 'Dica'
-                            : reindeerPrompt.aimedOwl
-                              ? 'Curiosidade'
-                              : reindeerPrompt.aimedSnowman
-                                ? 'Piada'
-                                : pickupMeta
-                                  ? `Pegar ${pickupMeta.shortLabel}`
-                                  : reindeerPrompt.nearbyName
-                                    ? 'Montar'
-                                    : reindeerPrompt.petAnimalKind
-                                      ? 'Carinho'
-                                      : reindeerPrompt.aimedBench
-                                        ? 'Sentar'
-                                        : 'Levantar';
-
-                return (
+                reindeerPrompt.isWarming) && (
               <button
                 type="button"
                 onPointerDown={(e) => {
@@ -1647,19 +1919,16 @@ export default function App() {
                   roletaAudio.unlock();
                   viewportRef.current?.interactCarrotOrReindeer();
                 }}
-                className={`pointer-events-auto absolute right-0 flex items-center justify-center rounded-full bg-gradient-to-b from-[#fef08a] via-[#d97706] to-[#78350f] p-[1.5px] shadow-[0_6px_18px_rgba(0,0,0,0.68)] active:scale-95 transition-transform touch-none ${
-                  isCompactHeight ? '-top-[158px] h-[54px] px-3.5' : '-top-[184px] h-[60px] px-4'
+                className={`pointer-events-auto absolute right-[6px] flex items-center justify-center rounded-full bg-gradient-to-b from-[#fef08a] via-[#d97706] to-[#78350f] p-[1.5px] shadow-[0_6px_18px_rgba(0,0,0,0.68)] active:scale-95 transition-transform touch-none ${
+                  isCompactHeight ? '-top-[88px] h-[68px] w-[68px]' : '-top-[98px] h-[76px] w-[76px]'
                 }`}
-                title={actionTitle}
-                aria-label={actionTitle}
+                aria-label="Interagir"
               >
-                <span className="flex h-full items-center gap-1.5 rounded-full border border-black/40 bg-gradient-to-b from-[#23160d] via-[#101c25] to-[#070f16] px-2 text-xs font-bold text-amber-100 whitespace-nowrap">
-                  <span>{actionEmoji}</span>
-                  <span>{actionLabel}</span>
+                <span className="flex h-full w-full items-center justify-center rounded-full border border-black/40 bg-gradient-to-b from-[#23160d] via-[#101c25] to-[#070f16]">
+                  <MobileActionVisualIcon prompt={reindeerPrompt} />
                 </span>
               </button>
-                );
-              })()}
+            )}
           </div>
         </>
       )}
@@ -2066,27 +2335,37 @@ export default function App() {
         );
       })()}
 
-      {/* Desktop Seated / Hearth-Warming Exit Cue */}
+      {/* Desktop Seated / Hearth-Warming Visual Exit Cue (Zero text) */}
       {!isMobile &&
         cameraMode === 'firstPerson' &&
         !isDomeTransitioning &&
         !settingsOpen &&
         !winner &&
         !reindeerPrompt.telescopeActive &&
-        !reindeerPrompt.feedToast &&
+        !reindeerPrompt.visualToast &&
         (reindeerPrompt.isWarming || reindeerPrompt.isSitting) && (
           <div className="pointer-events-none fixed inset-x-0 z-20 flex justify-center px-4 bottom-6">
-            <div className="rounded-full border border-amber-300/40 bg-[#070f16]/90 px-3.5 py-1 text-[11px] font-medium text-amber-100 shadow-lg">
-              {reindeerPrompt.isWarming
-                ? '🔥 Aquecendo as mãos · Mova, Espaço, E ou Botão Direito para sair'
-                : reindeerPrompt.aimedCampfire
-                  ? '🔥 Mire na fogueira e clique Direito (ou E) para aquecer as mãos'
-                  : `🪑 ${reindeerPrompt.seatLabel ?? 'Banquinho'} · Mova, Espaço, E ou Botão Direito para levantar`}
+            <div className="flex items-center gap-2 rounded-full border border-amber-300/40 bg-[#070f16]/90 px-3 py-1 shadow-lg">
+              <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className="h-6 w-6">
+                <ActorTargetSvgGlyph
+                  kind={reindeerPrompt.isWarming || reindeerPrompt.aimedCampfire ? 'campfire' : 'bench'}
+                />
+              </svg>
+              {reindeerPrompt.isSitting && !reindeerPrompt.isWarming && reindeerPrompt.aimedCampfire ? (
+                <RightMouseIndicator className="h-6 w-6" />
+              ) : (
+                <>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="h-4 w-4 text-sky-300">
+                    <path d="M12 19V5M6 11L12 5L18 11" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <RightMouseIndicator className="h-5 w-5" />
+                </>
+              )}
             </div>
           </div>
         )}
 
-      {/* Desktop Unlocked Hover Right-Click Indicator */}
+      {/* Desktop Unlocked Hover Right-Click Visual Indicator (Zero text) */}
       {!isMobile &&
         cameraMode === 'firstPerson' &&
         !isDomeTransitioning &&
@@ -2094,11 +2373,9 @@ export default function App() {
         !settingsOpen &&
         !winner &&
         !reindeerPrompt.telescopeActive &&
-        reindeerPrompt.hoverHint && (
+        reindeerPrompt.hoverTarget && (
           <div className="pointer-events-none fixed inset-x-0 bottom-[10.5rem] z-30 flex flex-col items-center gap-1.5 px-4">
-            <span className="rounded-full border border-amber-300/40 bg-[#070f16]/92 px-3 py-0.5 text-[11px] font-semibold text-amber-100 shadow-lg">
-              {reindeerPrompt.hoverHint}
-            </span>
+            <HoverTargetVisualBadge target={reindeerPrompt.hoverTarget} />
             <RightMouseVisualPrompt />
           </div>
         )}
@@ -2124,7 +2401,7 @@ export default function App() {
               className="absolute inset-0 transition-opacity duration-150"
               style={{
                 background:
-                  'radial-gradient(circle min(70vw, 70vh) at 50% 50%, transparent 78%, rgba(7,15,24,0.68) 87%, rgba(2,6,11,0.96) 94%, #020408 100%)',
+                  'radial-gradient(circle min(92vw, 92vh) at 50% 50%, transparent 80%, rgba(7,15,24,0.68) 88%, rgba(2,6,11,0.96) 95%, #020408 100%)',
               }}
             />
 
@@ -2135,7 +2412,7 @@ export default function App() {
                 style={{
                   opacity: Math.min(0.65, zoomPulse * 0.65),
                   background:
-                    'radial-gradient(circle min(70vw, 70vh) at 50% 50%, transparent 72%, rgba(56,189,248,0.22) 84%, rgba(251,191,36,0.18) 91%, transparent 98%)',
+                    'radial-gradient(circle min(92vw, 92vh) at 50% 50%, transparent 74%, rgba(56,189,248,0.22) 85%, rgba(251,191,36,0.18) 92%, transparent 98%)',
                 }}
               />
             )}
@@ -2145,7 +2422,7 @@ export default function App() {
               <svg
                 viewBox="0 0 200 200"
                 aria-hidden="true"
-                className="h-[min(126vw,126vh)] w-[min(126vw,126vh)] shrink-0 max-w-none max-h-none opacity-92"
+                className="h-[min(168vw,168vh)] w-[min(168vw,168vh)] shrink-0 max-w-none max-h-none opacity-92"
                 fill="none"
               >
                 {/* Rotating calibrated brass focus dial ring */}
@@ -2224,7 +2501,6 @@ export default function App() {
               <button
                 type="button"
                 aria-label="Sair do telescópio"
-                title="Sair do telescópio"
                 onClick={() => {
                   roletaAudio.playUiClick();
                   viewportRef.current?.exitTelescope();
@@ -2252,121 +2528,39 @@ export default function App() {
           );
         })()}
 
-      {/* Contextual Carried-Item Indicator (Visible only while carrying a village item) */}
+      {/* Contextual Visual Feed & Gift Toasts (100% iconographic) */}
       {cameraMode === 'firstPerson' &&
         !isDomeTransitioning &&
         !settingsOpen &&
         !isPortrait &&
         !winner &&
         !reindeerPrompt.telescopeActive &&
-        reindeerPrompt.heldItem !== 'snowball' && (() => {
-          const activeItemMeta =
-            FESTIVE_HAND_ITEMS.find((it) => it.id === reindeerPrompt.heldItem) ??
-            FESTIVE_HAND_ITEMS[0];
-
-          return (
-            <div
-              className={`pointer-events-none fixed z-20 flex select-none ${
-                isMobile
-                  ? `${
-                      showFpsMeter
-                        ? 'top-[max(3.1rem,calc(env(safe-area-inset-top)+2.35rem))]'
-                        : 'top-[max(0.75rem,env(safe-area-inset-top))]'
-                    } left-[max(0.75rem,env(safe-area-inset-left))] justify-start`
-                  : `inset-x-0 justify-center transition-all duration-200 ${
-                      isPointerLocked ? 'bottom-5' : 'bottom-[6rem]'
-                    }`
-              }`}
-            >
-              <div
-                onPointerDown={(e) => e.stopPropagation()}
-                className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-amber-300/45 bg-gradient-to-b from-[#23160d]/95 via-[#101c25]/96 to-[#070f16]/98 px-3.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(254,240,138,0.22)]"
-              >
-                <span className="text-base leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
-                  {activeItemMeta.emoji}
-                </span>
-                <span className="text-xs font-semibold tracking-wide text-amber-100">
-                  {activeItemMeta.label}
-                </span>
-                {!isMobile && (
-                  <span className="hidden sm:inline text-[11px] text-slate-300">
-                    · Mire para entregar
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    roletaAudio.unlock();
-                    viewportRef.current?.setFirstPersonHeldItem('snowball');
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    e.currentTarget.blur();
-                  }}
-                  title="Guardar item e liberar a mão (G)"
-                  aria-label="Guardar item (G)"
-                  className="ml-0.5 inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-[#0b1923] px-2 py-0.5 text-[11px] font-semibold text-amber-100 hover:border-amber-200 hover:bg-[#162b3b] active:scale-95 transition-all cursor-pointer"
-                >
-                  {!isMobile && (
-                    <kbd className="rounded border border-amber-300/45 bg-[#120b04] px-1 font-mono text-[9.5px] font-bold text-amber-100">
-                      G
-                    </kbd>
-                  )}
-                  <span>Guardar</span>
-                </button>
-              </div>
-            </div>
-          );
-        })()}
-
-      {/* Contextual Feed & Gift Toasts (Desktop & Mobile) */}
-      {cameraMode === 'firstPerson' &&
-        !isDomeTransitioning &&
-        !settingsOpen &&
-        !isPortrait &&
-        !winner &&
-        !reindeerPrompt.telescopeActive &&
-        reindeerPrompt.feedToast && (
+        reindeerPrompt.visualToast && (
           <div
             className={`pointer-events-none fixed inset-x-0 z-20 flex justify-center px-4 transition-all duration-300 ease-out ${
               isMobile
                 ? 'top-[4.85rem]'
                 : !isPointerLocked
-                  ? reindeerPrompt.hoverHint
+                  ? reindeerPrompt.hoverTarget
                     ? 'bottom-[15.25rem]'
-                    : reindeerPrompt.heldItem !== 'snowball'
-                      ? 'bottom-[9.5rem]'
-                      : 'bottom-[6.25rem]'
-                  : reindeerPrompt.heldItem !== 'snowball'
-                    ? 'bottom-[4.5rem]'
-                    : 'bottom-6'
+                    : 'bottom-[6.25rem]'
+                  : 'bottom-6'
             }`}
           >
-            <div className="rounded-full bg-gradient-to-b from-[#fef08a]/80 via-[#b45309]/65 to-[#451a03]/85 p-[1.5px] shadow-[0_12px_28px_rgba(0,0,0,0.75)]">
-              <div className="relative flex items-center justify-center gap-2 rounded-full border border-black/50 bg-gradient-to-b from-[#23160d]/95 via-[#101c25]/95 to-[#070f16]/96 px-4 py-1.5 text-xs font-semibold text-amber-50 shadow-[inset_0_1px_0_rgba(254,240,138,0.22)]">
-                <span className="text-amber-100 text-center">{reindeerPrompt.feedToast}</span>
-              </div>
-            </div>
+            <VisualToastPill toast={reindeerPrompt.visualToast} />
           </div>
         )}
 
-
-      {/* Desktop Click-To-Control Banner (Shown before first click or when mouse is released with Esc) */}
+      {/* Desktop Click-To-Control Visual Pill (Zero text) */}
       {!isMobile && cameraMode === 'firstPerson' && !isDomeTransitioning && !isPointerLocked && !settingsOpen && !winner && !reindeerPrompt.telescopeActive && (
         <div className="pointer-events-none fixed inset-x-0 bottom-8 z-30 flex justify-center px-4">
           <button
             type="button"
+            aria-label="Controlar câmera e personagem"
             onClick={() => viewportRef.current?.requestPointerLock()}
-            className="pointer-events-auto flex items-center gap-3 rounded-full border-2 border-amber-300 bg-gradient-to-r from-[#0b2432]/95 via-[#0c2a3b]/95 to-[#0b2432]/95 px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-[0_8px_30px_rgba(0,0,0,0.8),0_0_20px_rgba(245,158,11,0.3)] transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+            className="pointer-events-auto"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-slate-900 font-extrabold text-xs shadow">
-              🖱️
-            </span>
-            <span>Clique na tela para controlar a câmera e o personagem</span>
-            <kbd className="hidden sm:inline-block rounded border border-amber-300/40 bg-[#06141c] px-2 py-0.5 font-mono text-[11px] text-amber-200">
-              Esc para liberar o mouse
-            </kbd>
+            <LeftMouseLookPrompt />
           </button>
         </div>
       )}
@@ -2390,26 +2584,22 @@ export default function App() {
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                fps >= 100
-                  ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.9)]'
-                  : fps >= 50
-                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
-                    : fps >= 30
-                      ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]'
-                      : 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.8)]'
+                fps >= 50
+                  ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                  : fps >= 30
+                    ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]'
+                    : 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.8)]'
               }`}
             />
             <span
               className={`font-mono font-bold tabular-nums leading-none ${
                 isMobile ? 'text-xs' : 'text-[13px]'
               } ${
-                fps >= 100
-                  ? 'text-cyan-200'
-                  : fps >= 50
-                    ? 'text-emerald-200'
-                    : fps >= 30
-                      ? 'text-amber-200'
-                      : 'text-rose-200'
+                fps >= 50
+                  ? 'text-emerald-200'
+                  : fps >= 30
+                    ? 'text-amber-200'
+                    : 'text-rose-200'
               }`}
             >
               {fps}
@@ -2417,11 +2607,6 @@ export default function App() {
             <span className="font-mono text-[10px] font-semibold tracking-wider text-amber-200/75 leading-none">
               FPS
             </span>
-            {fpsLimit === 'unlimited' && (
-              <span className="ml-0.5 rounded-[4px] border border-cyan-400/40 bg-cyan-950/60 px-1 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-widest text-cyan-300">
-                MAX
-              </span>
-            )}
           </div>
         )}
 
@@ -2478,15 +2663,6 @@ export default function App() {
             >
               Q
             </kbd>
-            <MedallionTooltip
-              title={cameraMode === 'outside' ? 'Entrar no globo' : 'Sair do globo'}
-              shortcut="Q"
-              description={
-                cameraMode === 'outside'
-                  ? 'Entre na vila em 1ª pessoa para caminhar na neve e jogar bolas de neve.'
-                  : 'Volte para a visão panorâmica 360° externa para admirar e chacoalhar o globo.'
-              }
-            />
           </button>
 
           {/* Shake Snow Globe (F) */}
@@ -2532,11 +2708,6 @@ export default function App() {
             >
               F
             </kbd>
-            <MedallionTooltip
-              title="Chacoalhar o globo"
-              shortcut="F"
-              description="Agita o globo fazendo flocos rodopiarem intensamente e espantando as corujas empoleiradas."
-            />
           </button>
 
           <span
@@ -2593,15 +2764,6 @@ export default function App() {
             >
               M
             </kbd>
-            <MedallionTooltip
-              title={muted ? 'Ativar áudio' : 'Silenciar áudio'}
-              shortcut="M"
-              description={
-                muted
-                  ? 'Restaura todos os efeitos da roleta, da vila e a melodia natalina.'
-                  : 'Silencia imediatamente os efeitos da cena, passos na neve e música.'
-              }
-            />
           </button>
 
           {/* Toggle Fullscreen (E) */}
@@ -2647,16 +2809,6 @@ export default function App() {
             >
               E
             </kbd>
-            <MedallionTooltip
-              align="right"
-              title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
-              shortcut="E"
-              description={
-                isFullscreen
-                  ? 'Retorna a visualização da cena natalina para o modo janela normal.'
-                  : 'Expande a vila e o globo de neve para ocupar toda a tela do dispositivo.'
-              }
-            />
           </button>
 
           {/* Settings (C) */}
@@ -2705,23 +2857,9 @@ export default function App() {
             >
               C
             </kbd>
-            <MedallionTooltip
-              align="right"
-              title="Configurações"
-              shortcut="C"
-              description="Edite os prêmios da roleta, qualidade gráfica, sensibilidade, áudio e consulte os controles."
-            />
           </button>
         </div>
       </header>
-
-      {fullscreenNotice && (
-        <div className="pointer-events-none fixed inset-x-0 top-16 z-40 flex justify-center px-4">
-          <div className="rounded-xl border border-amber-400/40 bg-[#0b202b]/95 px-4 py-2 text-xs sm:text-sm font-medium text-amber-100 shadow-xl">
-            {fullscreenNotice}
-          </div>
-        </div>
-      )}
 
       {/* Result Reveal Modal */}
       <RevealModal
@@ -2738,8 +2876,6 @@ export default function App() {
         qualityMode={qualityMode}
         recommendedQuality={recommendedQuality}
         onChangeQualityMode={setQualityMode}
-        fpsLimit={fpsLimit}
-        onChangeFpsLimit={handleFpsLimitChange}
         showFpsMeter={showFpsMeter}
         currentFps={fps}
         onToggleFpsMeter={setShowFpsMeter}
@@ -2754,12 +2890,8 @@ export default function App() {
         onToggleFullscreen={handleToggleFullscreen}
         slices={slices}
         removeSortedItem={removeSortedItem}
-        modelVisibility={modelVisibility}
         activeTab={settingsTab}
         onChangeTab={setSettingsTab}
-        onToggleModelVisibility={handleToggleModelVisibility}
-        onSetAllModelsVisible={handleSetAllModelsVisible}
-        onSetSectionModelsVisible={handleSetSectionModelsVisible}
         onClose={handleCloseSettings}
         onUpdateSlices={setSlices}
         onRestoreDefaults={() => setSlices(DEFAULT_WHEEL_SLICES)}

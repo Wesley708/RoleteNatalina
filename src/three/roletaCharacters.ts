@@ -415,7 +415,18 @@ interface ElfVertexColorPart {
   color: THREE.Color | number;
   matrix?: THREE.Matrix4;
   disposeSrc?: boolean;
+  tintFn?: (
+    x: number,
+    y: number,
+    z: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    c: THREE.Color
+  ) => void;
 }
+
+const _elfShadeTmp = new THREE.Color();
 
 function mergeElfPartsWithVertexColors(parts: ElfVertexColorPart[]): THREE.BufferGeometry {
   const prepared: THREE.BufferGeometry[] = [];
@@ -425,6 +436,7 @@ function mergeElfPartsWithVertexColors(parts: ElfVertexColorPart[]): THREE.Buffe
       part.geo.dispose();
     }
     const pos = g.getAttribute('position');
+    const norm = g.getAttribute('normal');
     if (pos) {
       if (part.color instanceof THREE.Color) {
         _elfTmpColor.copy(part.color);
@@ -433,31 +445,26 @@ function mergeElfPartsWithVertexColors(parts: ElfVertexColorPart[]): THREE.Buffe
       }
       const colors = new Float32Array(pos.count * 3);
       for (let i = 0; i < pos.count; i++) {
+        _elfShadeTmp.copy(_elfTmpColor);
+        if (part.tintFn) {
+          part.tintFn(
+            pos.getX(i),
+            pos.getY(i),
+            pos.getZ(i),
+            norm ? norm.getX(i) : 0,
+            norm ? norm.getY(i) : 1,
+            norm ? norm.getZ(i) : 0,
+            _elfShadeTmp
+          );
+        }
         const i3 = i * 3;
-        colors[i3] = _elfTmpColor.r;
-        colors[i3 + 1] = _elfTmpColor.g;
-        colors[i3 + 2] = _elfTmpColor.b;
+        colors[i3] = _elfShadeTmp.r;
+        colors[i3 + 1] = _elfShadeTmp.g;
+        colors[i3 + 2] = _elfShadeTmp.b;
       }
       g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     }
     prepared.push(g);
-  }
-  const merged = prepared.length === 1 ? prepared[0] : mergeGeometries(prepared, false);
-  if (prepared.length > 1) {
-    for (const g of prepared) g.dispose();
-  }
-  return merged;
-}
-
-function mergeElfPartsPlain(
-  parts: Array<{ geo: THREE.BufferGeometry; matrix?: THREE.Matrix4; disposeSrc?: boolean }>
-): THREE.BufferGeometry {
-  const prepared: THREE.BufferGeometry[] = [];
-  for (const part of parts) {
-    prepared.push(normalizeGeoForMerge(part.geo, part.matrix ?? ELF_IDENTITY_MATRIX));
-    if (part.disposeSrc) {
-      part.geo.dispose();
-    }
   }
   const merged = prepared.length === 1 ? prepared[0] : mergeGeometries(prepared, false);
   if (prepared.length > 1) {
@@ -484,13 +491,127 @@ function createStaticElfMesh(
 
 interface ElfSharedAssetCache {
   clothVertexMat: THREE.MeshStandardMaterial;
-  eyeVertexMat: THREE.MeshStandardMaterial;
-  eyelidVertexMat: THREE.MeshStandardMaterial;
-  cheekBlushMat: THREE.MeshStandardMaterial;
+  eyeAtlasMat: THREE.MeshStandardMaterial;
   geos: Map<string, THREE.BufferGeometry>;
 }
 
 const elfAssetCacheByMats = new WeakMap<SharedSceneMaterials, ElfSharedAssetCache>();
+
+function createElfEyeAtlasTexture(): THREE.CanvasTexture {
+  const tile = 128;
+  const w = tile * 3;
+  const h = tile;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const palettes = [
+      { outer: '#0b4a26', mid: '#16964b', inner: '#5eead4', rim: '#052e16' }, // 0: emerald
+      { outer: '#172554', mid: '#2563eb', inner: '#7dd3fc', rim: '#0c1938' }, // 1: sapphire
+      { outer: '#451a03', mid: '#b45309', inner: '#fcd34d', rim: '#2a1204' }, // 2: hazel
+    ];
+
+    for (let col = 0; col < 3; col++) {
+      const ox = col * tile;
+      const cx = ox + tile * 0.5;
+      const cy = tile * 0.52;
+      const pal = palettes[col];
+
+      // Warm ivory sclera background
+      ctx.fillStyle = '#fbf8f1';
+      ctx.fillRect(ox, 0, tile, h);
+
+      // Soft lower bounce warmth & upper eyelid shadow over sclera
+      const scleraShade = ctx.createLinearGradient(0, 0, 0, h);
+      scleraShade.addColorStop(0.0, 'rgba(115, 102, 132, 0.36)');
+      scleraShade.addColorStop(0.3, 'rgba(170, 158, 184, 0.10)');
+      scleraShade.addColorStop(0.58, 'rgba(255, 255, 255, 0.0)');
+      scleraShade.addColorStop(1.0, 'rgba(235, 200, 184, 0.18)');
+      ctx.fillStyle = scleraShade;
+      ctx.fillRect(ox, 0, tile, h);
+
+      // Larger expressive storybook iris disc
+      const irisR = tile * 0.33;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, irisR, 0, Math.PI * 2);
+      ctx.clip();
+
+      const irisGrad = ctx.createRadialGradient(
+        cx,
+        cy + irisR * 0.25,
+        irisR * 0.18,
+        cx,
+        cy,
+        irisR
+      );
+      irisGrad.addColorStop(0.0, pal.inner);
+      irisGrad.addColorStop(0.46, pal.mid);
+      irisGrad.addColorStop(0.84, pal.outer);
+      irisGrad.addColorStop(1.0, pal.rim);
+      ctx.fillStyle = irisGrad;
+      ctx.fillRect(cx - irisR, cy - irisR, irisR * 2, irisR * 2);
+
+      // Subtle radial iris fibers for jewel depth
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 18; k++) {
+        const ang = (k / 18) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * irisR * 0.4, cy + Math.sin(ang) * irisR * 0.4);
+        ctx.lineTo(cx + Math.cos(ang) * irisR * 0.88, cy + Math.sin(ang) * irisR * 0.88);
+        ctx.stroke();
+      }
+
+      // Upper lid ambient shadow across top of iris
+      const topLidShadow = ctx.createLinearGradient(0, cy - irisR, 0, cy + irisR * 0.12);
+      topLidShadow.addColorStop(0.0, 'rgba(12, 10, 20, 0.48)');
+      topLidShadow.addColorStop(1.0, 'rgba(12, 10, 20, 0.0)');
+      ctx.fillStyle = topLidShadow;
+      ctx.fillRect(cx - irisR, cy - irisR, irisR * 2, irisR * 1.12);
+      ctx.restore();
+
+      // Soft dark limbal outline around iris
+      ctx.beginPath();
+      ctx.arc(cx, cy, irisR, 0, Math.PI * 2);
+      ctx.strokeStyle = pal.rim;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Velvety dark pupil
+      const pupilR = tile * 0.16;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pupilR, 0, Math.PI * 2);
+      ctx.fillStyle = '#0e1018';
+      ctx.fill();
+
+      // Crisp glossy catchlights (upper-left hero sparkle + warm lower-right bounce)
+      ctx.beginPath();
+      ctx.ellipse(
+        cx - irisR * 0.34,
+        cy - irisR * 0.34,
+        irisR * 0.25,
+        irisR * 0.20,
+        -0.38,
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(cx + irisR * 0.32, cy + irisR * 0.36, irisR * 0.11, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 250, 240, 0.80)';
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
 
 function getElfAssetCache(
   mats: SharedSceneMaterials,
@@ -499,67 +620,174 @@ function getElfAssetCache(
   let cache = elfAssetCacheByMats.get(mats);
   if (cache) return cache;
 
-  const size = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, 'rgba(226, 108, 114, 0.48)');
-    grad.addColorStop(0.5, 'rgba(226, 108, 114, 0.22)');
-    grad.addColorStop(1, 'rgba(226, 108, 114, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-  }
-  const cheekBlushTex = new THREE.CanvasTexture(canvas);
-  cheekBlushTex.colorSpace = THREE.SRGBColorSpace;
+  const eyeAtlasTex = createElfEyeAtlasTexture();
 
-  const cheekBlushMat = new THREE.MeshStandardMaterial({
-    map: cheekBlushTex,
-    transparent: true,
-    depthWrite: false,
-    roughness: 0.9,
-    metalness: 0.0,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-  });
-
+  // Single ultra-light PBR material shared by head, hair, coat, limbs, boots, eyelids, and hat
   const clothVertexMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.68,
-    metalness: 0.02,
+    roughness: 0.64,
+    metalness: 0.03,
     vertexColors: true,
   });
 
-  const eyeVertexMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.22,
+  // Single glossy eye material sharing the 3-palette eye atlas
+  const eyeAtlasMat = new THREE.MeshStandardMaterial({
+    map: eyeAtlasTex,
+    roughness: 0.15,
     metalness: 0.04,
-    vertexColors: true,
   });
 
-  const eyelidVertexMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.68,
-    metalness: 0.01,
-    side: THREE.DoubleSide,
-    depthWrite: true,
-    depthTest: true,
-    vertexColors: true,
-  });
-
-  disposables.push(cheekBlushTex, cheekBlushMat, clothVertexMat, eyeVertexMat, eyelidVertexMat);
+  disposables.push(eyeAtlasTex, clothVertexMat, eyeAtlasMat);
 
   cache = {
     clothVertexMat,
-    eyeVertexMat,
-    eyelidVertexMat,
-    cheekBlushMat,
+    eyeAtlasMat,
     geos: new Map(),
   };
   elfAssetCacheByMats.set(mats, cache);
   return cache;
+}
+
+function createSculptedElfHeadGeo(radius = 0.228): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(radius, 24, 18);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const nx = v.x / radius;
+    const ny = v.y / radius;
+    const nz = v.z / radius;
+
+    let x = v.x * 1.0;
+    const y = v.y * 0.99;
+    let z = v.z * 0.95;
+
+    // Gentle chibi jaw taper & soft rounded chin
+    if (ny < 0.06) {
+      const jawT = THREE.MathUtils.clamp((0.06 - ny) / 1.06, 0, 1);
+      x *= 1 - jawT * 0.16;
+      if (nz > -0.12) {
+        z += Math.sin(jawT * Math.PI) * 0.014 * Math.max(0, nz + 0.15);
+      }
+    }
+
+    // Soft sculpted cheeks, recessed eye sockets & gentle brow ridge
+    if (nz > 0.12) {
+      const cheekL = Math.exp(-Math.pow((nx + 0.46) / 0.29, 2) - Math.pow((ny + 0.22) / 0.28, 2));
+      const cheekR = Math.exp(-Math.pow((nx - 0.46) / 0.29, 2) - Math.pow((ny + 0.22) / 0.28, 2));
+      const cheekBoost = (cheekL + cheekR) * 0.013;
+      z += cheekBoost;
+      x += Math.sign(nx) * cheekBoost * 0.35;
+
+      const eyeL = Math.exp(-Math.pow((nx + 0.34) / 0.18, 2) - Math.pow((ny - 0.11) / 0.17, 2));
+      const eyeR = Math.exp(-Math.pow((nx - 0.34) / 0.18, 2) - Math.pow((ny - 0.11) / 0.17, 2));
+      z -= (eyeL + eyeR) * 0.015;
+
+      const browArch = Math.exp(-Math.pow((ny - 0.33) / 0.14, 2)) * (1 - Math.min(1, Math.abs(nx) * 1.1));
+      z += browArch * 0.008;
+    }
+
+    pos.setXYZ(i, x, y, z);
+  }
+
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createElfSweptHairLockGeo(
+  points: THREE.Vector3[],
+  baseRadius: number,
+  tipRadius: number,
+  tubularSegs = 9,
+  radialSegs = 6,
+  ribbonFlatten = 0.54
+): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const geo = new THREE.TubeGeometry(curve, tubularSegs, baseRadius, radialSegs, false);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const ringStride = radialSegs + 1;
+  const tmpCenter = new THREE.Vector3();
+  const tmpVert = new THREE.Vector3();
+  const tmpRadialOut = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const t = i / tubularSegs;
+    curve.getPointAt(t, tmpCenter);
+    tmpRadialOut.copy(tmpCenter);
+    if (tmpRadialOut.lengthSq() > 0.0001) {
+      tmpRadialOut.normalize();
+    } else {
+      tmpRadialOut.set(0, 0, 1);
+    }
+    const scale =
+      THREE.MathUtils.lerp(1.0, tipRadius / Math.max(0.001, baseRadius), Math.pow(t, 1.12)) *
+      (0.84 + 0.28 * Math.sin(t * Math.PI));
+    for (let r = 0; r < ringStride; r++) {
+      const idx = i * ringStride + r;
+      if (idx >= pos.count) continue;
+      tmpVert.fromBufferAttribute(pos, idx);
+      tmpVert.sub(tmpCenter).multiplyScalar(scale);
+      const radialProj = tmpVert.dot(tmpRadialOut);
+      tmpVert.addScaledVector(tmpRadialOut, -radialProj * (1 - ribbonFlatten));
+      tmpVert.add(tmpCenter);
+      pos.setXYZ(idx, tmpVert.x, tmpVert.y, tmpVert.z);
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createElfBackHairCapGeo(
+  hatInvMat4: THREE.Matrix4,
+  radius = 0.231
+): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(radius, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  geo.applyMatrix4(composeElfMatrix(0, 0.006, -0.016, -0.58, 0, 0, 1.005, 1.0, 0.96));
+
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const hatMat4 = hatInvMat4.clone().invert();
+  const v = new THREE.Vector3();
+  const vHat = new THREE.Vector3();
+
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+
+    // Clamp inside hat cavity for any vertex at or above the fur brim bottom plane
+    vHat.copy(v).applyMatrix4(hatInvMat4);
+    if (vHat.y > -0.022) {
+      const t = THREE.MathUtils.clamp((vHat.y + 0.022) / 0.06, 0, 1);
+      const maxR = THREE.MathUtils.lerp(0.205, 0.145, t);
+      const curR = Math.hypot(vHat.x, vHat.z);
+      if (curR > maxR && curR > 0.0001) {
+        const s = maxR / curR;
+        vHat.x *= s;
+        vHat.z *= s;
+      }
+      if (vHat.y > 0.032) {
+        vHat.y = 0.032;
+      }
+      v.copy(vHat).applyMatrix4(hatMat4);
+    }
+
+    // Keep front forehead clear for swept bangs
+    if (v.z > 0.075 && v.y > -0.05) {
+      const frontR = Math.hypot(v.x, v.z);
+      if (frontR > 0.185) {
+        const s = 0.185 / frontR;
+        v.x *= s;
+        v.z *= s;
+      }
+    }
+
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
 }
 
 export function createElf(
@@ -592,20 +820,28 @@ export function createElf(
   const hairTone = opts.hairTone ?? 'chestnut';
   const eyeTone = opts.eyeTone ?? 'emerald';
 
-  const hatMat = hatGreen ? mats.elfGreen : mats.festiveRed;
-  const tunicMat = coatStyle === 'berry' ? mats.festiveRed : mats.elfGreen;
-  const collarMat = coatStyle === 'berry' ? mats.elfGreen : mats.festiveRed;
+  const hatHex = hatGreen ? 0x166d3b : 0xb91c28;
+  const tunicHex = coatStyle === 'berry' ? 0xb91c28 : 0x166d3b;
+  const collarHex = coatStyle === 'berry' ? 0x166d3b : 0xb91c28;
+  const furCreamHex = 0xfaf8f2;
+  const warmSkinHex = 0xf6cfaf;
+  const goldTrimHex = 0xf3c247;
+  const leatherBeltHex = 0x3f2414;
 
   const hairHex = withBeard
-    ? 0xdfe4eb
+    ? 0xeef2f7
     : hairTone === 'ginger'
-      ? 0xb84a20
+      ? 0xc45122
       : hairTone === 'blonde'
-        ? 0xd19f47
-        : 0x5c341d;
-  const irisHex = eyeTone === 'sapphire' ? 0x2563eb : eyeTone === 'hazel' ? 0x925e28 : 0x15803d;
+        ? 0xdba94b
+        : 0x62371e;
 
-  // 1. Articulated Hip-Pivoted Legs & Curled-Toe Elf Boots (shared cached merged meshes)
+  // Helpers for warm storybook vertex shading (zero runtime cost)
+  const shadeFur = (_x: number, _y: number, _z: number, _nx: number, ny: number, _nz: number, c: THREE.Color) => {
+    if (ny < 0) c.lerp(_elfTmpColor.setHex(0xd8e3ee), Math.min(0.68, -ny * 0.58));
+  };
+
+  // 1. Articulated Hip-Pivoted Legs & Curled-Toe Elf Boots (6 meshes total, 1 material)
   const hipOffsetY = 0.48;
   const ankleOffsetY = 0.12;
 
@@ -613,27 +849,37 @@ export function createElf(
     side: -1 | 1
   ): { hip: THREE.Group; knee: THREE.Group; foot: THREE.Group } => {
     const legAnchor = new THREE.Group();
-    legAnchor.position.set(side * 0.132, hipOffsetY, 0);
-    legAnchor.rotation.y = side * 0.15;
+    legAnchor.position.set(side * 0.128, hipOffsetY, 0);
+    legAnchor.rotation.y = side * 0.14;
     group.add(legAnchor);
 
-    const thighGeo = getOrBuildGeo(`leg_thigh_${side}`, () => {
+    const thighGeo = getOrBuildGeo(`v3_leg_thigh_${side}`, () => {
       const thighCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, 0.02, 0),
-        new THREE.Vector3(side * 0.004, -0.095, 0.014),
+        new THREE.Vector3(side * 0.004, -0.095, 0.012),
         new THREE.Vector3(0, -0.205, 0.004),
       ]);
-      return createTaperedCurveGeometry(thighCurve, 6, 8, (t) =>
-        THREE.MathUtils.lerp(0.088, 0.068, t)
-      );
+      return mergeElfPartsWithVertexColors([
+        {
+          geo: createTaperedCurveGeometry(thighCurve, 6, 10, (t) =>
+            THREE.MathUtils.lerp(0.082, 0.063, t)
+          ),
+          color: furCreamHex,
+          disposeSrc: true,
+          tintFn: (_x, y, _z, _nx, ny, _nz, c) => {
+            if (y > -0.04) c.multiplyScalar(0.84);
+            else if (ny < 0) c.lerp(_elfTmpColor.setHex(0xd8e3ee), 0.32);
+          },
+        },
+      ]);
     });
-    legAnchor.add(createStaticElfMesh(thighGeo, mats.furWhite, true));
+    legAnchor.add(createStaticElfMesh(thighGeo, cache.clothVertexMat, false));
 
     const kneePivot = new THREE.Group();
     kneePivot.position.set(0, -0.20, 0.004);
     legAnchor.add(kneePivot);
 
-    const kneeGeo = getOrBuildGeo(`leg_knee_${side}`, () => {
+    const kneeGeo = getOrBuildGeo(`v3_leg_knee_${side}`, () => {
       const calfCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0, -0.08, 0.006),
@@ -641,98 +887,101 @@ export function createElf(
       ]);
       return mergeElfPartsWithVertexColors([
         {
-          geo: new THREE.SphereGeometry(0.067, 8, 6),
-          color: mats.furWhite.color,
+          geo: new THREE.SphereGeometry(0.062, 10, 7),
+          color: furCreamHex,
           disposeSrc: true,
         },
         {
-          geo: createTaperedCurveGeometry(calfCurve, 6, 8, (t) =>
-            THREE.MathUtils.lerp(0.068, 0.056, t)
+          geo: createTaperedCurveGeometry(calfCurve, 7, 10, (t) =>
+            THREE.MathUtils.lerp(0.063, 0.052, t)
           ),
-          color: mats.furWhite.color,
+          color: furCreamHex,
           disposeSrc: true,
-        },
-        {
-          geo: new THREE.TorusGeometry(0.064, 0.011, 5, 10),
-          matrix: composeElfMatrix(0, -0.05, 0.006, Math.PI / 2, 0, 0),
-          color: mats.festiveRed.color,
-          disposeSrc: true,
+          tintFn: (_x, y, _z, _nx, _ny, _nz, c) => {
+            if (y < -0.032 && y > -0.064) {
+              c.setHex(0xc92a35);
+            } else if (y <= -0.064 && y > -0.094) {
+              c.setHex(0x1b7a43);
+            }
+          },
         },
       ]);
     });
-    kneePivot.add(createStaticElfMesh(kneeGeo, cache.clothVertexMat, true));
+    kneePivot.add(createStaticElfMesh(kneeGeo, cache.clothVertexMat, false));
 
     const anklePivot = new THREE.Group();
     anklePivot.position.set(0, -0.16, -0.004);
     kneePivot.add(anklePivot);
 
-    const bootGeo = getOrBuildGeo('leg_boot', () => {
+    const bootGeo = getOrBuildGeo(`v3_leg_boot_${coatStyle}`, () => {
+      const bootGreenHex = 0x166d3b;
       const bootCuffProfile = [
-        new THREE.Vector2(0.050, 0.002),
-        new THREE.Vector2(0.074, 0.004),
-        new THREE.Vector2(0.092, 0.026),
-        new THREE.Vector2(0.084, 0.070),
-        new THREE.Vector2(0.070, 0.086),
-        new THREE.Vector2(0.056, 0.082),
-        new THREE.Vector2(0.048, 0.058),
+        new THREE.Vector2(0.048, 0.002),
+        new THREE.Vector2(0.072, 0.008),
+        new THREE.Vector2(0.086, 0.03),
+        new THREE.Vector2(0.076, 0.068),
+        new THREE.Vector2(0.062, 0.08),
+        new THREE.Vector2(0.048, 0.07),
       ];
       const bootCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0.084 - ankleOffsetY, -0.024),
+        new THREE.Vector3(0, 0.084 - ankleOffsetY, -0.022),
         new THREE.Vector3(0, 0.078 - ankleOffsetY, 0.045),
-        new THREE.Vector3(0, 0.082 - ankleOffsetY, 0.13),
-        new THREE.Vector3(0, 0.14 - ankleOffsetY, 0.225),
-        new THREE.Vector3(0, 0.235 - ankleOffsetY, 0.195),
+        new THREE.Vector3(0, 0.086 - ankleOffsetY, 0.135),
+        new THREE.Vector3(0, 0.15 - ankleOffsetY, 0.222),
+        new THREE.Vector3(0, 0.236 - ankleOffsetY, 0.188),
       ]);
-      const soleBrown = 0x4a2c18;
+      const soleBrown = 0x452816;
       return mergeElfPartsWithVertexColors([
         {
-          geo: new THREE.CapsuleGeometry(0.074, 0.14, 4, 8),
-          matrix: composeElfMatrix(0, 0.036 - ankleOffsetY, 0.038, Math.PI / 2, 0, 0, 1.0, 1.0, 0.48),
+          geo: new THREE.CapsuleGeometry(0.07, 0.135, 5, 11),
+          matrix: composeElfMatrix(0, 0.035 - ankleOffsetY, 0.038, Math.PI / 2, 0, 0, 1.0, 1.0, 0.46),
           color: soleBrown,
           disposeSrc: true,
         },
         {
-          geo: new THREE.CylinderGeometry(0.066, 0.069, 0.044, 10),
-          matrix: composeElfMatrix(0, 0.022 - ankleOffsetY, -0.028),
+          geo: new THREE.CylinderGeometry(0.062, 0.065, 0.04, 12),
+          matrix: composeElfMatrix(0, 0.021 - ankleOffsetY, -0.028),
           color: soleBrown,
           disposeSrc: true,
         },
         {
-          geo: new THREE.BoxGeometry(0.022, 0.072, 0.022),
-          matrix: composeElfMatrix(0, 0.075 - ankleOffsetY, -0.074),
-          color: soleBrown,
+          geo: new THREE.SphereGeometry(0.072, 12, 8),
+          matrix: composeElfMatrix(0, 0.078 - ankleOffsetY, 0.004, 0, 0, 0, 0.95, 0.88, 1.12),
+          color: bootGreenHex,
           disposeSrc: true,
         },
         {
-          geo: new THREE.SphereGeometry(0.076, 10, 8),
-          matrix: composeElfMatrix(0, 0.078 - ankleOffsetY, 0.004, 0, 0, 0, 0.95, 0.88, 1.14),
-          color: mats.elfGreen.color,
-          disposeSrc: true,
-        },
-        {
-          geo: createTaperedCurveGeometry(bootCurve, 10, 10, (t) => {
-            if (t < 0.35) return THREE.MathUtils.lerp(0.074, 0.08, t / 0.35);
-            return THREE.MathUtils.lerp(0.08, 0.018, (t - 0.35) / 0.65);
+          geo: createTaperedCurveGeometry(bootCurve, 12, 11, (t) => {
+            if (t < 0.35) return THREE.MathUtils.lerp(0.07, 0.074, t / 0.35);
+            return THREE.MathUtils.lerp(0.074, 0.015, (t - 0.35) / 0.65);
           }),
-          color: mats.elfGreen.color,
+          color: bootGreenHex,
           disposeSrc: true,
+          tintFn: (_x, _y, _z, _nx, ny, _nz, c) => {
+            if (ny < -0.15) c.multiplyScalar(0.82);
+          },
         },
         {
-          geo: new THREE.LatheGeometry(bootCuffProfile, 10),
-          matrix: composeElfMatrix(0, 0.115 - ankleOffsetY, 0),
-          color: mats.elfGreen.color,
+          geo: new THREE.LatheGeometry(bootCuffProfile, 14),
+          matrix: composeElfMatrix(0, 0.114 - ankleOffsetY, 0),
+          color: furCreamHex,
           disposeSrc: true,
+          tintFn: shadeFur,
+        },
+        // Gleaming gold toe jingle bell
+        {
+          geo: new THREE.SphereGeometry(0.036, 10, 8),
+          matrix: composeElfMatrix(0, 0.24 - ankleOffsetY, 0.182),
+          color: goldTrimHex,
+          disposeSrc: true,
+          tintFn: (_x, _y, _z, _nx, ny, nz, c) => {
+            if (ny > 0.25 && nz > 0.1) c.lerp(_elfTmpColor.setHex(0xfff1a8), 0.52);
+            else if (ny < -0.2) c.multiplyScalar(0.76);
+          },
         },
       ]);
     });
     anklePivot.add(createStaticElfMesh(bootGeo, cache.clothVertexMat, true));
-
-    const toeBellGeo = getOrBuildGeo('leg_toeBell', () => {
-      const g = new THREE.SphereGeometry(0.038, 7, 6);
-      g.translate(0, 0.24 - ankleOffsetY, 0.188);
-      return g;
-    });
-    anklePivot.add(createStaticElfMesh(toeBellGeo, mats.brass, false));
 
     return { hip: legAnchor, knee: kneePivot, foot: anklePivot };
   };
@@ -746,151 +995,194 @@ export function createElf(
   const rightKnee = rightLegRig.knee;
   const rightFoot = rightLegRig.foot;
 
-  // 2. Waist-pivoted Upper Torso Group (3 merged meshes: cloth/skin, walnut belt, brass buttons+buckle)
+  // 2. Tailored Waist-Pivoted Torso, Scalloped Elf Collar, Fur Hem & Beveled Gold Buckle
   const torsoOffsetY = 0.45;
   const torsoGroup = new THREE.Group();
   torsoGroup.position.y = torsoOffsetY;
   group.add(torsoGroup);
 
-  const torsoClothGeo = getOrBuildGeo(`torso_cloth_${coatStyle}`, () => {
+  const torsoGeo = getOrBuildGeo(`v3_torso_all_${coatStyle}`, () => {
     const coatPoints = [
-      new THREE.Vector2(0.0, 0.38),
-      new THREE.Vector2(0.35, 0.385),
-      new THREE.Vector2(0.34, 0.47),
-      new THREE.Vector2(0.285, 0.58),
-      new THREE.Vector2(0.242, 0.67),
-      new THREE.Vector2(0.275, 0.8),
-      new THREE.Vector2(0.25, 0.92),
-      new THREE.Vector2(0.132, 0.99),
-      new THREE.Vector2(0.0, 1.01),
+      new THREE.Vector2(0.0, 0.382),
+      new THREE.Vector2(0.314, 0.39),
+      new THREE.Vector2(0.296, 0.475),
+      new THREE.Vector2(0.248, 0.585),
+      new THREE.Vector2(0.214, 0.675),
+      new THREE.Vector2(0.25, 0.805),
+      new THREE.Vector2(0.232, 0.925),
+      new THREE.Vector2(0.125, 0.992),
+      new THREE.Vector2(0.0, 1.008),
     ];
     const placketCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.41 - torsoOffsetY, 0.295),
-      new THREE.Vector3(0, 0.67 - torsoOffsetY, 0.222),
-      new THREE.Vector3(0, 0.96 - torsoOffsetY, 0.222),
+      new THREE.Vector3(0, 0.415 - torsoOffsetY, 0.262),
+      new THREE.Vector3(0, 0.67 - torsoOffsetY, 0.198),
+      new THREE.Vector3(0, 0.952 - torsoOffsetY, 0.205),
     ]);
+    const beltY = 0.675 - torsoOffsetY;
     const parts: ElfVertexColorPart[] = [
       {
-        geo: new THREE.LatheGeometry(coatPoints, 16),
+        geo: new THREE.LatheGeometry(coatPoints, 24),
         matrix: composeElfMatrix(0, -torsoOffsetY, 0, 0, 0, 0, 1.04, 1.0, 0.86),
-        color: tunicMat.color,
+        color: tunicHex,
         disposeSrc: true,
-      },
-      {
-        geo: new THREE.TorusGeometry(0.342, 0.048, 8, 16),
-        matrix: composeElfMatrix(0, 0.405 - torsoOffsetY, 0, Math.PI / 2, 0, 0, 1.04, 0.86, 1.0),
-        color: mats.furWhite.color,
-        disposeSrc: true,
-      },
-      {
-        geo: createTaperedCurveGeometry(placketCurve, 6, 6, () => 0.032),
-        color: mats.furWhite.color,
-        disposeSrc: true,
-      },
-      {
-        geo: new THREE.TorusGeometry(0.142, 0.024, 7, 14),
-        matrix: composeElfMatrix(0, 0.978 - torsoOffsetY, 0, Math.PI / 2, 0, 0, 1.04, 0.86, 0.86),
-        color: mats.furWhite.color,
-        disposeSrc: true,
-      },
-      {
-        geo: new THREE.CylinderGeometry(0.072, 0.084, 0.13, 10),
-        matrix: composeElfMatrix(0, 1.052 - torsoOffsetY, 0),
-        color: mats.skin.color,
-        disposeSrc: true,
-      },
-    ];
-    for (const side of [-1, 1] as const) {
-      const lapelCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.065, 0.972 - torsoOffsetY, -0.095),
-        new THREE.Vector3(side * 0.165, 0.955 - torsoOffsetY, 0.015),
-        new THREE.Vector3(side * 0.125, 0.918 - torsoOffsetY, 0.155),
-        new THREE.Vector3(side * 0.042, 0.878 - torsoOffsetY, 0.215),
-      ]);
-      parts.push(
-        {
-          geo: createTaperedCurveGeometry(lapelCurve, 8, 8, (t) =>
-            THREE.MathUtils.lerp(0.03, 0.04, Math.sin(t * Math.PI))
-          ),
-          matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.0, 0.68, 1.0),
-          color: collarMat.color,
-          disposeSrc: true,
+        tintFn: (_x, y, _z, _nx, ny, _nz, c) => {
+          const beltDist = Math.abs(y - beltY);
+          if (beltDist < 0.08) {
+            c.multiplyScalar(THREE.MathUtils.lerp(0.76, 1.0, beltDist / 0.08));
+          } else if (y > 0.45) {
+            c.multiplyScalar(0.84);
+          } else if (ny > 0.25) {
+            c.multiplyScalar(1.08);
+          }
         },
-        {
-          geo: new THREE.BoxGeometry(0.11, 0.055, 0.024),
-          matrix: composeElfMatrix(side * 0.205, 0.53 - torsoOffsetY, 0.215, -0.18, side * 0.68, 0),
-          color: collarMat.color,
-          disposeSrc: true,
-        }
-      );
-    }
-    return mergeElfPartsWithVertexColors(parts);
-  });
-  torsoGroup.add(createStaticElfMesh(torsoClothGeo, cache.clothVertexMat, true, true, true));
-
-  const torsoBeltGeo = getOrBuildGeo('torso_belt', () => {
-    const g = new THREE.CylinderGeometry(0.258, 0.268, 0.084, 16);
-    g.applyMatrix4(composeElfMatrix(0, 0.67 - torsoOffsetY, 0, 0, 0, 0, 1.04, 1.0, 0.86));
-    return g;
-  });
-  torsoGroup.add(createStaticElfMesh(torsoBeltGeo, mats.walnut, false));
-
-  const torsoBrassGeo = getOrBuildGeo('torso_brass', () => {
-    const btnGeo = new THREE.SphereGeometry(0.025, 7, 6);
-    const buckleGeo = createBeltBuckleGeometry();
-    const parts: Array<{ geo: THREE.BufferGeometry; matrix?: THREE.Matrix4; disposeSrc?: boolean }> = [
+      },
       {
-        geo: buckleGeo,
-        matrix: composeElfMatrix(0, 0.67 - torsoOffsetY, 0.238),
+        geo: new THREE.TorusGeometry(0.308, 0.039, 10, 24),
+        matrix: composeElfMatrix(0, 0.402 - torsoOffsetY, 0, Math.PI / 2, 0, 0, 1.04, 0.86, 1.0),
+        color: furCreamHex,
         disposeSrc: true,
+        tintFn: shadeFur,
+      },
+      {
+        geo: createTaperedCurveGeometry(placketCurve, 8, 8, () => 0.024),
+        color: furCreamHex,
+        disposeSrc: true,
+        tintFn: shadeFur,
+      },
+      {
+        geo: new THREE.TorusGeometry(0.132, 0.024, 8, 18),
+        matrix: composeElfMatrix(0, 0.985 - torsoOffsetY, 0, Math.PI / 2, 0, 0, 1.02, 0.88, 0.88),
+        color: furCreamHex,
+        disposeSrc: true,
+        tintFn: shadeFur,
+      },
+      {
+        geo: new THREE.CylinderGeometry(0.066, 0.08, 0.125, 14),
+        matrix: composeElfMatrix(0, 1.052 - torsoOffsetY, 0),
+        color: warmSkinHex,
+        disposeSrc: true,
+        tintFn: (_x, y, _z, _nx, _ny, _nz, c) => {
+          if (y > 0.62) c.lerp(_elfTmpColor.setHex(0xd89f7c), 0.42);
+        },
+      },
+      // Tailored leather belt
+      {
+        geo: new THREE.CylinderGeometry(0.228, 0.238, 0.076, 24),
+        matrix: composeElfMatrix(0, beltY, 0, 0, 0, 0, 1.04, 1.0, 0.86),
+        color: leatherBeltHex,
+        disposeSrc: true,
+        tintFn: (_x, _y, _z, _nx, ny, _nz, c) => {
+          if (ny > 0.2) c.multiplyScalar(1.18);
+          else if (ny < -0.2) c.multiplyScalar(0.76);
+        },
+      },
+      // Smooth beveled gold belt buckle
+      {
+        geo: createBeltBuckleGeometry(),
+        matrix: composeElfMatrix(0, beltY, 0.205, 0, 0, 0, 0.94, 0.94, 0.85),
+        color: goldTrimHex,
+        disposeSrc: true,
+        tintFn: (_x, _y, _z, _nx, ny, nz, c) => {
+          if (nz > 0.4 && ny >= 0) c.lerp(_elfTmpColor.setHex(0xfff1a8), 0.5);
+          else if (ny < -0.2) c.multiplyScalar(0.78);
+        },
       },
     ];
+
+    const btnGeo = new THREE.SphereGeometry(0.022, 8, 6);
+    const goldShade = (_x: number, _y: number, _z: number, _nx: number, ny: number, nz: number, c: THREE.Color) => {
+      if (nz > 0.4 && ny >= 0) c.lerp(_elfTmpColor.setHex(0xfff1a8), 0.48);
+      else if (ny < -0.2) c.multiplyScalar(0.76);
+    };
     for (const [by, bz] of [
-      [0.77, 0.252],
-      [0.86, 0.252],
-      [0.95, 0.236],
+      [0.765, 0.225],
+      [0.848, 0.228],
+      [0.928, 0.214],
     ]) {
       parts.push({
         geo: btnGeo,
         matrix: composeElfMatrix(0, by - torsoOffsetY, bz, 0, 0, 0, 1.0, 1.0, 0.65),
+        color: goldTrimHex,
+        tintFn: goldShade,
       });
     }
-    const merged = mergeElfPartsPlain(parts);
     btnGeo.dispose();
-    return merged;
-  });
-  torsoGroup.add(createStaticElfMesh(torsoBrassGeo, mats.brass, false));
 
-  // 3. Two-Segment Articulated Arms + Wrist Pivots (1 merged mesh per segment)
+    // Festive 6-petal scalloped elf collar around the shoulders with tiny gold tips
+    const petalCount = 6;
+    const collarPetalGeo = new THREE.ConeGeometry(0.072, 0.165, 8);
+    const collarBellGeo = new THREE.SphereGeometry(0.017, 7, 5);
+    for (let pIdx = 0; pIdx < petalCount; pIdx++) {
+      const ang = ((pIdx + 0.5) / petalCount) * Math.PI * 2;
+      const sinA = Math.sin(ang);
+      const cosA = Math.cos(ang);
+      const petalTilt = 2.02;
+      const radialDist = 0.162;
+      const tipDist = 0.236;
+      parts.push({
+        geo: collarPetalGeo,
+        matrix: composeElfMatrix(
+          sinA * radialDist,
+          0.956 - torsoOffsetY,
+          cosA * radialDist * 0.9,
+          0,
+          ang,
+          0
+        ).multiply(composeElfMatrix(0, 0, 0, petalTilt, 0, 0, 1.15, 1.0, 0.34)),
+        color: collarHex,
+        tintFn: (_x, _y, _z, _nx, ny, _nz, c) => {
+          if (ny < 0) c.multiplyScalar(0.84);
+        },
+      });
+      parts.push({
+        geo: collarBellGeo,
+        matrix: composeElfMatrix(
+          sinA * tipDist,
+          0.916 - torsoOffsetY,
+          cosA * tipDist * 0.9
+        ),
+        color: goldTrimHex,
+        tintFn: goldShade,
+      });
+    }
+    collarPetalGeo.dispose();
+    collarBellGeo.dispose();
+
+    return mergeElfPartsWithVertexColors(parts);
+  });
+  torsoGroup.add(createStaticElfMesh(torsoGeo, cache.clothVertexMat, true, true, true));
+
+  // 3. Smooth Two-Segment Articulated Arms + Cozy Mittens (sharing clothVertexMat)
   const buildArm = (
     side: -1 | 1
   ): { armPivot: THREE.Group; forearmPivot: THREE.Group; handPivot: THREE.Group } => {
     const armPivot = new THREE.Group();
-    armPivot.position.set(side * 0.25, 0.93 - torsoOffsetY, 0.015);
+    armPivot.position.set(side * 0.232, 0.925 - torsoOffsetY, 0.012);
 
-    const upperGeo = getOrBuildGeo(`arm_upper_${side}_${coatStyle}`, () => {
+    const upperGeo = getOrBuildGeo(`v3_arm_upper_${side}_${coatStyle}`, () => {
       const upperCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(side * 0.014, -0.08, 0.01),
         new THREE.Vector3(side * 0.018, -0.155, 0.018),
       ]);
-      return mergeElfPartsPlain([
-        { geo: new THREE.SphereGeometry(0.085, 8, 6), disposeSrc: true },
+      return mergeElfPartsWithVertexColors([
+        { geo: new THREE.SphereGeometry(0.08, 10, 7), color: tunicHex, disposeSrc: true },
         {
-          geo: createTaperedCurveGeometry(upperCurve, 7, 9, (t) =>
-            THREE.MathUtils.lerp(0.082, 0.066, t)
+          geo: createTaperedCurveGeometry(upperCurve, 7, 10, (t) =>
+            THREE.MathUtils.lerp(0.078, 0.062, t)
           ),
+          color: tunicHex,
           disposeSrc: true,
         },
       ]);
     });
-    armPivot.add(createStaticElfMesh(upperGeo, tunicMat, true));
+    armPivot.add(createStaticElfMesh(upperGeo, cache.clothVertexMat, false));
 
     const forearmPivot = new THREE.Group();
     forearmPivot.position.set(side * 0.018, -0.155, 0.018);
     armPivot.add(forearmPivot);
 
-    const forearmGeo = getOrBuildGeo(`arm_fore_${side}_${coatStyle}`, () => {
+    const forearmGeo = getOrBuildGeo(`v3_arm_fore_${side}_${coatStyle}`, () => {
       const forearmCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0, -0.075, 0.012),
@@ -898,68 +1190,58 @@ export function createElf(
       ]);
       return mergeElfPartsWithVertexColors([
         {
-          geo: new THREE.SphereGeometry(0.066, 7, 6),
-          color: tunicMat.color,
+          geo: new THREE.SphereGeometry(0.062, 9, 7),
+          color: tunicHex,
           disposeSrc: true,
         },
         {
-          geo: createTaperedCurveGeometry(forearmCurve, 7, 9, (t) =>
-            THREE.MathUtils.lerp(0.066, 0.054, t)
+          geo: createTaperedCurveGeometry(forearmCurve, 7, 10, (t) =>
+            THREE.MathUtils.lerp(0.062, 0.05, t)
           ),
-          color: tunicMat.color,
+          color: tunicHex,
           disposeSrc: true,
         },
         {
-          geo: new THREE.TorusGeometry(0.056, 0.017, 6, 12),
+          geo: new THREE.TorusGeometry(0.052, 0.015, 7, 14),
           matrix: composeElfMatrix(0, -0.146, 0.025, Math.PI / 2 - 0.16, 0, 0),
-          color: mats.furWhite.color,
+          color: furCreamHex,
           disposeSrc: true,
+          tintFn: shadeFur,
         },
         {
-          geo: new THREE.SphereGeometry(0.05, 8, 6),
-          matrix: composeElfMatrix(0, -0.144, 0.025, -0.16, 0, 0, 1.0, 0.35, 1.0),
-          color: tunicMat.color,
-          disposeSrc: true,
-        },
-        {
-          geo: new THREE.CapsuleGeometry(0.036, 0.018, 4, 8),
+          geo: new THREE.CapsuleGeometry(0.034, 0.018, 4, 9),
           matrix: composeElfMatrix(0, -0.158, 0.028, -0.16, 0, 0),
-          color: collarMat.color,
+          color: collarHex,
           disposeSrc: true,
         },
       ]);
     });
-    forearmPivot.add(createStaticElfMesh(forearmGeo, cache.clothVertexMat, true));
+    forearmPivot.add(createStaticElfMesh(forearmGeo, cache.clothVertexMat, false));
 
     const handGroup = new THREE.Group();
     handGroup.position.set(0, -0.194, 0.035);
     handGroup.rotation.x = -0.12;
     forearmPivot.add(handGroup);
 
-    const handGeo = getOrBuildGeo(`arm_hand_${side}_${coatStyle}`, () =>
+    const handGeo = getOrBuildGeo(`v3_arm_hand_${side}_${coatStyle}`, () =>
       mergeElfPartsWithVertexColors([
         {
-          geo: new THREE.CapsuleGeometry(0.048, 0.05, 6, 10),
-          matrix: composeElfMatrix(0, -0.012, 0, 0, 0, 0, 0.74, 1.05, 1.04),
-          color: collarMat.color,
+          geo: new THREE.CapsuleGeometry(0.046, 0.048, 5, 10),
+          matrix: composeElfMatrix(0, -0.012, 0, 0, 0, 0, 0.76, 1.04, 1.04),
+          color: collarHex,
           disposeSrc: true,
         },
         {
-          geo: new THREE.TorusGeometry(0.041, 0.011, 5, 10),
+          geo: new THREE.TorusGeometry(0.039, 0.011, 6, 12),
           matrix: composeElfMatrix(0, 0.034, 0, Math.PI / 2, 0, 0, 0.84, 1.04, 1.0),
-          color: mats.furWhite.color,
+          color: furCreamHex,
           disposeSrc: true,
+          tintFn: shadeFur,
         },
         {
-          geo: new THREE.SphereGeometry(0.024, 6, 5),
-          matrix: composeElfMatrix(-side * 0.01, -0.002, 0.036, 0, 0, 0, 0.86, 1.0, 0.96),
-          color: collarMat.color,
-          disposeSrc: true,
-        },
-        {
-          geo: new THREE.CapsuleGeometry(0.022, 0.032, 4, 7),
-          matrix: composeElfMatrix(-side * 0.014, -0.01, 0.048, 0.62, 0, -side * 0.24),
-          color: collarMat.color,
+          geo: new THREE.CapsuleGeometry(0.02, 0.03, 4, 8),
+          matrix: composeElfMatrix(-side * 0.014, -0.01, 0.045, 0.62, 0, -side * 0.24),
+          color: collarHex,
           disposeSrc: true,
         },
       ])
@@ -990,114 +1272,92 @@ export function createElf(
   }
   torsoGroup.add(rightArm);
 
-  // 4. Sculpted Storybook Head, Layered Blinking Eyes, Warm Face, Hair Locks & Ears
+  // 4. Sculpted Storybook Head, Recessed Eye Sockets, Flush Eyelids, Ribbon-Flattened Hair & Lush Beard
   const headGroup = new THREE.Group();
-  headGroup.position.y = 1.202 - torsoOffsetY;
+  headGroup.position.y = 1.192 - torsoOffsetY;
   torsoGroup.add(headGroup);
 
-  const headProfile = [
-    new THREE.Vector2(0.0, -0.184),
-    new THREE.Vector2(0.088, -0.172),
-    new THREE.Vector2(0.174, -0.128),
-    new THREE.Vector2(0.232, -0.055),
-    new THREE.Vector2(0.238, 0.04),
-    new THREE.Vector2(0.218, 0.145),
-    new THREE.Vector2(0.15, 0.22),
-    new THREE.Vector2(0.0, 0.245),
-  ];
-  const sampleHeadRadius = (y: number): number => {
-    for (let i = 0; i < headProfile.length - 1; i++) {
-      const a = headProfile[i];
-      const b = headProfile[i + 1];
-      if (y >= a.y && y <= b.y) {
-        const t = (y - a.y) / Math.max(0.0001, b.y - a.y);
-        return THREE.MathUtils.lerp(a.x, b.x, t);
+  const hatAnchorMat4 = composeElfMatrix(0, 0.116, -0.018, -0.16, 0, 0);
+  const hatAnchorInvMat4 = hatAnchorMat4.clone().invert();
+
+  const headMainGeo = getOrBuildGeo(`v4_head_main_${withBeard ? 'beard' : hairTone}`, () => {
+    const shadeFaceSkin = (x: number, y: number, z: number, _nx: number, _ny: number, _nz: number, c: THREE.Color) => {
+      if (z > 0.12) {
+        const ex = Math.abs(x) - 0.076;
+        const ey = y - 0.026;
+        const eyeDistSq = ex * ex + ey * ey * 1.25;
+        const socketAo = Math.exp(-eyeDistSq / 0.0022) * 0.12;
+        if (socketAo > 0.01) {
+          c.multiplyScalar(1 - socketAo);
+        }
       }
-    }
-    return 0.2;
-  };
+      if (y > 0.105) {
+        c.lerp(_elfTmpColor.setHex(0xd6a17e), Math.min(0.42, (y - 0.105) * 4.0));
+      } else if (y < -0.125) {
+        c.lerp(_elfTmpColor.setHex(0xd8a382), Math.min(0.35, (-0.125 - y) * 4.5));
+      }
+    };
 
-  const hatAnchorMat4 = composeElfMatrix(0, 0.14, -0.015, -0.14, 0, 0);
-
-  const headMainGeo = getOrBuildGeo(`head_main_${hairTone}_${withBeard ? 1 : 0}`, () => {
     const parts: ElfVertexColorPart[] = [
       {
-        geo: new THREE.LatheGeometry(headProfile, 18),
-        matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 0.98, 1.0, 0.94),
-        color: mats.skin.color,
+        geo: createSculptedElfHeadGeo(0.228),
+        color: warmSkinHex,
+        disposeSrc: true,
+        tintFn: shadeFaceSkin,
+      },
+      // Delicate sculpted nose bridge + cute button tip (warm skin tone, zero pink blotch)
+      {
+        geo: new THREE.ConeGeometry(0.019, 0.054, 10),
+        matrix: composeElfMatrix(0, 0.002, 0.206, 0.28, 0, 0, 0.88, 1.0, 1.16),
+        color: warmSkinHex,
         disposeSrc: true,
       },
       {
-        geo: new THREE.SphereGeometry(0.074, 8, 6),
-        matrix: composeElfMatrix(0, -0.132, 0.106, 0, 0, 0, 1.02, 0.62, 0.72),
-        color: mats.skin.color,
+        geo: new THREE.SphereGeometry(0.024, 10, 8),
+        matrix: composeElfMatrix(0, -0.015, 0.22, 0, 0, 0, 1.06, 0.84, 0.92),
+        color: warmSkinHex,
         disposeSrc: true,
-      },
-      {
-        geo: new THREE.CapsuleGeometry(0.02, 0.042, 4, 6),
-        matrix: composeElfMatrix(0, 0.015, 0.212, -0.35, 0, 0),
-        color: mats.skin.color,
-        disposeSrc: true,
-      },
-      {
-        geo: new THREE.SphereGeometry(0.036, 8, 6),
-        matrix: composeElfMatrix(0, -0.012, 0.238, 0, 0, 0, 1.08, 0.88, 0.92),
-        color: 0xdf8272,
-        disposeSrc: true,
+        tintFn: (_x, y, _z, _nx, _ny, _nz, c) => {
+          if (y < -0.022) c.multiplyScalar(0.9);
+        },
       },
     ];
 
     for (const side of [-1, 1] as const) {
-      const eyeSocketMatrix = composeElfMatrix(side * 0.082, 0.038, 0.196, 0, side * 0.18, 0);
+      // Swept-back sculpted pointed elf ears with soft warm inner hollow
       const earCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.208, 0.0, -0.01),
-        new THREE.Vector3(side * 0.295, 0.038, -0.042),
-        new THREE.Vector3(side * 0.375, 0.105, -0.082),
-      ]);
-      parts.push(
-        {
-          geo: createTaperedCurveGeometry(earCurve, 8, 8, (t) =>
-            THREE.MathUtils.lerp(0.056, 0.007, t)
-          ),
-          matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.0, 1.08, 0.58),
-          color: mats.skin.color,
-          disposeSrc: true,
-        },
-        {
-          geo: createTaperedCurveGeometry(
-            new THREE.CatmullRomCurve3([
-              new THREE.Vector3(side * 0.222, 0.004, 0.005),
-              new THREE.Vector3(side * 0.295, 0.04, -0.025),
-              new THREE.Vector3(side * 0.34, 0.08, -0.052),
-            ]),
-            6,
-            6,
-            (t) => THREE.MathUtils.lerp(0.032, 0.006, t)
-          ),
-          matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.0, 0.9, 0.4),
-          color: 0xc58569,
-          disposeSrc: true,
-        },
-        {
-          geo: new THREE.TorusGeometry(0.045, 0.0035, 4, 10, Math.PI * 0.85),
-          matrix: eyeSocketMatrix
-            .clone()
-            .multiply(
-              composeElfMatrix(0, -0.018, 0.016, Math.PI * 0.5 - 0.22, 0, Math.PI, 1.04, 0.65, 0.82)
-            ),
-          color: 0xdfa380,
-          disposeSrc: true,
-        }
-      );
-
-      const browCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.044, 0.095, 0.214),
-        new THREE.Vector3(side * 0.084, 0.114, 0.205),
-        new THREE.Vector3(side * 0.128, 0.096, 0.178),
+        new THREE.Vector3(side * 0.205, 0.002, -0.008),
+        new THREE.Vector3(side * 0.278, 0.042, -0.056),
+        new THREE.Vector3(side * 0.342, 0.108, -0.106),
       ]);
       parts.push({
-        geo: createTaperedCurveGeometry(browCurve, 6, 6, (t) =>
-          Math.sin(t * Math.PI) * 0.009 + 0.007
+        geo: createTaperedCurveGeometry(earCurve, 8, 8, (t) =>
+          THREE.MathUtils.lerp(0.052, 0.007, t)
+        ),
+        matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.0, 1.06, 0.5),
+        color: warmSkinHex,
+        disposeSrc: true,
+        tintFn: (x, _y, z, _nx, _ny, _nz, c) => {
+          const outAmt = THREE.MathUtils.clamp((Math.abs(x) - 0.21) * 5.0, 0, 1);
+          if (z > -0.045) {
+            c.lerp(_elfTmpColor.setHex(0xe2b191), outAmt * 0.42);
+          }
+        },
+      });
+
+      // Soft sculpted ribbon eyebrows hugging the brow ridge
+      parts.push({
+        geo: createElfSweptHairLockGeo(
+          [
+            new THREE.Vector3(side * 0.042, 0.075, 0.207),
+            new THREE.Vector3(side * 0.08, 0.09, 0.194),
+            new THREE.Vector3(side * 0.122, 0.074, 0.175),
+          ],
+          0.0095,
+          0.0045,
+          6,
+          5,
+          0.55
         ),
         color: hairHex,
         disposeSrc: true,
@@ -1105,347 +1365,316 @@ export function createElf(
     }
 
     if (!withBeard) {
-      const facePoint = (ang: number, y: number, offset = 0.002): THREE.Vector3 => {
-        const r = sampleHeadRadius(y);
-        return new THREE.Vector3(
-          Math.sin(ang) * (r * 0.98 + offset),
-          y,
-          Math.cos(ang) * (r * 0.94 + offset)
-        );
-      };
+      // Expressive sculpted storybook smile hugging the face contour (proud of skin surface)
       const smileCurve = new THREE.CatmullRomCurve3([
-        facePoint(-0.22, -0.072, 0.0022),
-        facePoint(-0.11, -0.086, 0.0024),
-        facePoint(0, -0.091, 0.0026),
-        facePoint(0.11, -0.086, 0.0024),
-        facePoint(0.22, -0.072, 0.0022),
-      ]);
-      const lowerLipCurve = new THREE.CatmullRomCurve3([
-        facePoint(-0.12, -0.098, 0.0016),
-        facePoint(0, -0.104, 0.0028),
-        facePoint(0.12, -0.098, 0.0016),
+        new THREE.Vector3(-0.042, -0.055, 0.225),
+        new THREE.Vector3(-0.022, -0.07, 0.224),
+        new THREE.Vector3(0, -0.075, 0.2235),
+        new THREE.Vector3(0.022, -0.07, 0.224),
+        new THREE.Vector3(0.042, -0.055, 0.225),
       ]);
       parts.push(
         {
-          geo: createTaperedCurveGeometry(smileCurve, 8, 6, (t) =>
-            THREE.MathUtils.lerp(0.0018, 0.0044, Math.sin(t * Math.PI))
+          geo: createTaperedCurveGeometry(
+            smileCurve,
+            12,
+            8,
+            (t) => 0.0038 + 0.0042 * Math.sin(t * Math.PI)
           ),
-          color: 0x8a373a,
+          color: 0x912c34,
+          disposeSrc: true,
+        },
+        // Subtle smile corner dimples
+        {
+          geo: new THREE.SphereGeometry(0.0044, 6, 5),
+          matrix: composeElfMatrix(-0.043, -0.054, 0.2245),
+          color: 0x912c34,
           disposeSrc: true,
         },
         {
-          geo: createTaperedCurveGeometry(lowerLipCurve, 6, 6, (t) =>
-            THREE.MathUtils.lerp(0.0012, 0.0048, Math.sin(t * Math.PI))
-          ),
-          color: 0xd47a78,
+          geo: new THREE.SphereGeometry(0.0044, 6, 5),
+          matrix: composeElfMatrix(0.043, -0.054, 0.2245),
+          color: 0x912c34,
           disposeSrc: true,
+        },
+        // Soft sculpted lower lip pillow
+        {
+          geo: new THREE.CapsuleGeometry(0.0072, 0.024, 4, 8),
+          matrix: composeElfMatrix(0, -0.085, 0.2175, 0.14, 0, Math.PI / 2, 0.88, 1.0, 0.72),
+          color: 0xde8278,
+          disposeSrc: true,
+          tintFn: (_x, _y, _z, _nx, ny, _nz, c) => {
+            if (ny < -0.2) c.multiplyScalar(0.86);
+          },
         }
       );
     }
 
-    // Fitted Hair Cap
-    const hairShellGeo = new THREE.BufferGeometry();
-    const segPhi = 16;
-    const segV = 6;
-    const phiStart = 0.43 * Math.PI;
-    const phiEnd = 1.57 * Math.PI;
-    const shellPositions: number[] = [];
-    const shellIndices: number[] = [];
-    for (let iv = 0; iv <= segV; iv++) {
-      const v = iv / segV;
-      for (let ip = 0; ip <= segPhi; ip++) {
-        const u = ip / segPhi;
-        const phi = THREE.MathUtils.lerp(phiStart, phiEnd, u);
-        const distFromBack = Math.abs(phi - Math.PI);
-        const backWeight = Math.max(0, Math.cos(distFromBack * 0.85));
-        const earArch = Math.exp(-Math.pow((distFromBack - 0.48 * Math.PI) / 0.14, 2));
-        const yTop = 0.175;
-        const yBot = -0.025 - backWeight * 0.088 + earArch * 0.052;
-        const y = THREE.MathUtils.lerp(yTop, yBot, v);
-        const baseR = sampleHeadRadius(y);
-        const strandRipple = Math.sin(phi * 16) * 0.0038 * Math.sin(v * Math.PI);
-        const edgeTaper = Math.sin(Math.min(1, (1 - v) * 2.5) * Math.PI * 0.5);
-        const hairThick = (0.015 + strandRipple) * (0.2 + 0.8 * edgeTaper);
-        const rx = baseR * 0.985 + hairThick;
-        const rz = baseR * 0.945 + hairThick;
-        shellPositions.push(Math.sin(phi) * rx, y, Math.cos(phi) * rz);
-      }
-    }
-    for (let iv = 0; iv < segV; iv++) {
-      for (let ip = 0; ip < segPhi; ip++) {
-        const a = iv * (segPhi + 1) + ip;
-        const b = a + 1;
-        const c = a + (segPhi + 1);
-        const d = c + 1;
-        shellIndices.push(a, c, b, b, c, d);
-      }
-    }
-    hairShellGeo.setAttribute('position', new THREE.Float32BufferAttribute(shellPositions, 3));
-    hairShellGeo.setIndex(shellIndices);
-    hairShellGeo.computeVertexNormals();
-    parts.push({ geo: hairShellGeo, color: hairHex, disposeSrc: true });
+    // Fitted nape & back hair cap strictly tucked inside the hat brim & cone (zero clipping)
+    const shadeHair = (_x: number, y: number, _z: number, _nx: number, ny: number, _nz: number, c: THREE.Color) => {
+      if (y > 0.08) c.multiplyScalar(0.82);
+      else if (ny > 0.15) c.multiplyScalar(1.1);
+    };
+    parts.push({
+      geo: createElfBackHairCapGeo(hatAnchorInvMat4, 0.231),
+      color: hairHex,
+      disposeSrc: true,
+      tintFn: shadeHair,
+    });
 
-    const hairLockSpecs: Array<{ pts: THREE.Vector3[]; maxR: number; minR: number }> = [
+    // Ribbon-flattened swept bangs, temple locks & nape curls emerging cleanly beneath the fur brim
+    const ribbonLocks: Array<{ pts: THREE.Vector3[]; r0: number; r1: number; flat?: number }> = [
       {
         pts: [
-          new THREE.Vector3(-0.075, 0.175, 0.176),
-          new THREE.Vector3(-0.012, 0.145, 0.212),
-          new THREE.Vector3(0.068, 0.118, 0.205),
+          new THREE.Vector3(-0.068, 0.115, 0.164),
+          new THREE.Vector3(-0.006, 0.112, 0.198),
+          new THREE.Vector3(0.062, 0.102, 0.19),
         ],
-        maxR: 0.024,
-        minR: 0.005,
+        r0: 0.024,
+        r1: 0.007,
+        flat: 0.44,
       },
       {
         pts: [
-          new THREE.Vector3(0.035, 0.172, 0.184),
-          new THREE.Vector3(0.095, 0.138, 0.194),
-          new THREE.Vector3(0.138, 0.105, 0.175),
+          new THREE.Vector3(0.035, 0.116, 0.17),
+          new THREE.Vector3(0.098, 0.106, 0.176),
+          new THREE.Vector3(0.145, 0.082, 0.148),
         ],
-        maxR: 0.02,
-        minR: 0.005,
+        r0: 0.022,
+        r1: 0.007,
+        flat: 0.44,
       },
       {
         pts: [
-          new THREE.Vector3(-0.105, 0.168, 0.165),
-          new THREE.Vector3(-0.125, 0.132, 0.186),
-          new THREE.Vector3(-0.088, 0.105, 0.202),
+          new THREE.Vector3(-0.086, 0.112, 0.152),
+          new THREE.Vector3(-0.132, 0.098, 0.156),
+          new THREE.Vector3(-0.158, 0.072, 0.136),
         ],
-        maxR: 0.021,
-        minR: 0.005,
+        r0: 0.022,
+        r1: 0.007,
+        flat: 0.44,
       },
       {
         pts: [
-          new THREE.Vector3(-0.185, 0.135, 0.082),
-          new THREE.Vector3(-0.206, 0.078, 0.062),
-          new THREE.Vector3(-0.192, 0.025, 0.038),
+          new THREE.Vector3(-0.152, 0.095, 0.082),
+          new THREE.Vector3(-0.202, 0.048, 0.07),
+          new THREE.Vector3(-0.188, -0.015, 0.048),
         ],
-        maxR: 0.022,
-        minR: 0.006,
+        r0: 0.026,
+        r1: 0.008,
+        flat: 0.5,
       },
       {
         pts: [
-          new THREE.Vector3(0.185, 0.135, 0.082),
-          new THREE.Vector3(0.206, 0.078, 0.062),
-          new THREE.Vector3(0.192, 0.025, 0.038),
+          new THREE.Vector3(0.152, 0.095, 0.082),
+          new THREE.Vector3(0.202, 0.048, 0.07),
+          new THREE.Vector3(0.188, -0.015, 0.048),
         ],
-        maxR: 0.022,
-        minR: 0.006,
+        r0: 0.026,
+        r1: 0.008,
+        flat: 0.5,
+      },
+      {
+        pts: [
+          new THREE.Vector3(-0.075, 0.052, -0.192),
+          new THREE.Vector3(-0.092, -0.012, -0.206),
+          new THREE.Vector3(-0.068, -0.062, -0.19),
+        ],
+        r0: 0.024,
+        r1: 0.008,
+        flat: 0.52,
+      },
+      {
+        pts: [
+          new THREE.Vector3(0.075, 0.052, -0.192),
+          new THREE.Vector3(0.092, -0.012, -0.206),
+          new THREE.Vector3(0.068, -0.062, -0.19),
+        ],
+        r0: 0.024,
+        r1: 0.008,
+        flat: 0.52,
       },
     ];
-    for (const spec of hairLockSpecs) {
+    for (const rl of ribbonLocks) {
       parts.push({
-        geo: createTaperedCurveGeometry(
-          new THREE.CatmullRomCurve3(spec.pts),
-          6,
-          6,
-          (t) => THREE.MathUtils.lerp(spec.maxR, spec.minR, Math.pow(t, 0.8))
-        ),
+        geo: createElfSweptHairLockGeo(rl.pts, rl.r0, rl.r1, 8, 6, rl.flat ?? 0.5),
         color: hairHex,
         disposeSrc: true,
-      });
-    }
-
-    for (let n = -2; n <= 2; n++) {
-      const ang = Math.PI + n * 0.24;
-      const yStart = -0.055;
-      const yMid = -0.095;
-      const yTip = -0.128 + Math.abs(n) * 0.01;
-      const r0 = sampleHeadRadius(yStart) + 0.008;
-      const r1 = sampleHeadRadius(yMid) + 0.009;
-      const r2 = sampleHeadRadius(yTip) + 0.004;
-      const tuftCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(Math.sin(ang) * r0 * 0.985, yStart, Math.cos(ang) * r0 * 0.945),
-        new THREE.Vector3(Math.sin(ang) * r1 * 0.985, yMid, Math.cos(ang) * r1 * 0.945),
-        new THREE.Vector3(Math.sin(ang * 1.01) * r2 * 0.985, yTip, Math.cos(ang) * r2 * 0.945),
-      ]);
-      parts.push({
-        geo: createTaperedCurveGeometry(tuftCurve, 5, 5, (t) =>
-          THREE.MathUtils.lerp(0.018, 0.004, Math.pow(t, 0.75))
-        ),
-        color: hairHex,
-        disposeSrc: true,
+        tintFn: shadeHair,
       });
     }
 
     if (withBeard) {
-      const beardMatrix = composeElfMatrix(0, -0.036, 0.032);
+      // Lush multi-layered Santa-Elf beard + arched mustache framing a visible happy smile
+      const beardMatrix = composeElfMatrix(0, -0.036, 0.024);
       const beardProfile = [
         new THREE.Vector2(0.0, -0.3),
-        new THREE.Vector2(0.048, -0.272),
-        new THREE.Vector2(0.112, -0.195),
-        new THREE.Vector2(0.165, -0.1),
-        new THREE.Vector2(0.18, -0.015),
-        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.058, -0.272),
+        new THREE.Vector2(0.128, -0.194),
+        new THREE.Vector2(0.178, -0.095),
+        new THREE.Vector2(0.192, -0.01),
+        new THREE.Vector2(0.0, 0.004),
       ];
+      const shadeBeard = (_x: number, y: number, _z: number, _nx: number, ny: number, _nz: number, c: THREE.Color) => {
+        if (ny < -0.15 || y < -0.22) c.lerp(_elfTmpColor.setHex(0xcbd5e1), 0.42);
+      };
       parts.push({
-        geo: new THREE.LatheGeometry(beardProfile, 14),
-        matrix: beardMatrix.clone().multiply(composeElfMatrix(0, -0.025, 0.112, -0.22, 0, 0, 1.02, 1.0, 0.64)),
+        geo: new THREE.LatheGeometry(beardProfile, 18),
+        matrix: beardMatrix.clone().multiply(composeElfMatrix(0, -0.024, 0.096, -0.22, 0, 0, 1.02, 1.0, 0.64)),
         color: hairHex,
         disposeSrc: true,
+        tintFn: shadeBeard,
       });
-      const curlGeo = new THREE.SphereGeometry(0.065, 8, 6);
-      for (const [cx, cy, cz, sx] of [
-        [-0.085, -0.155, 0.162, 1.0],
-        [0.085, -0.155, 0.162, 1.0],
-        [0, -0.225, 0.155, 1.15],
-        [-0.145, -0.055, 0.132, 0.88],
-        [0.145, -0.055, 0.132, 0.88],
+
+      const curlGeo = new THREE.SphereGeometry(0.064, 10, 8);
+      for (const [cx, cy, cz, sx, sy] of [
+        [-0.122, -0.075, 0.12, 0.92, 1.05],
+        [0.122, -0.075, 0.12, 0.92, 1.05],
+        [-0.082, -0.152, 0.146, 1.02, 1.12],
+        [0.082, -0.152, 0.146, 1.02, 1.12],
+        [0, -0.225, 0.138, 1.15, 1.14],
       ]) {
         parts.push({
           geo: curlGeo,
-          matrix: beardMatrix.clone().multiply(composeElfMatrix(cx, cy, cz, 0, 0, 0, sx, 1.15, 0.78)),
+          matrix: beardMatrix.clone().multiply(composeElfMatrix(cx, cy, cz, 0, 0, 0, sx, sy, 0.78)),
           color: hairHex,
+          tintFn: shadeBeard,
         });
       }
-      parts[parts.length - 1].disposeSrc = true;
+      curlGeo.dispose();
+
+      // Happy smile & soft lower lip clearly framed right below the mustache arch
+      const beardedSmileCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.032, -0.066, 0.246),
+        new THREE.Vector3(-0.016, -0.077, 0.251),
+        new THREE.Vector3(0, -0.081, 0.253),
+        new THREE.Vector3(0.016, -0.077, 0.251),
+        new THREE.Vector3(0.032, -0.066, 0.246),
+      ]);
+      parts.push(
+        {
+          geo: createTaperedCurveGeometry(
+            beardedSmileCurve,
+            10,
+            7,
+            (t) => 0.0036 + 0.004 * Math.sin(t * Math.PI)
+          ),
+          color: 0x912c34,
+          disposeSrc: true,
+        },
+        {
+          geo: new THREE.CapsuleGeometry(0.0066, 0.02, 4, 7),
+          matrix: composeElfMatrix(0, -0.09, 0.246, 0.12, 0, Math.PI / 2, 0.9, 1.0, 0.72),
+          color: 0xde8278,
+          disposeSrc: true,
+        }
+      );
 
       for (const side of [-1, 1]) {
-        const stacheCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, -0.012, 0.224),
-          new THREE.Vector3(side * 0.062, -0.025, 0.222),
-          new THREE.Vector3(side * 0.115, -0.012, 0.195),
-          new THREE.Vector3(side * 0.138, 0.014, 0.176),
-        ]);
         parts.push({
-          geo: createTaperedCurveGeometry(stacheCurve, 8, 7, (t) =>
-            THREE.MathUtils.lerp(0.032, 0.01, t)
+          geo: createElfSweptHairLockGeo(
+            [
+              new THREE.Vector3(0, -0.002, 0.208),
+              new THREE.Vector3(side * 0.056, -0.014, 0.205),
+              new THREE.Vector3(side * 0.112, -0.004, 0.18),
+              new THREE.Vector3(side * 0.142, 0.022, 0.156),
+            ],
+            0.028,
+            0.0085,
+            8,
+            6,
+            0.58
           ),
           matrix: beardMatrix,
           color: hairHex,
           disposeSrc: true,
+          tintFn: shadeBeard,
         });
       }
     }
 
-    // Hat fur brim & holly leaves/berries baked into headGroup static mesh
+    // Snug sculpted hat fur rim & detailed 3-leaf holly with berries
     parts.push({
-      geo: new THREE.TorusGeometry(0.225, 0.058, 8, 16),
-      matrix: hatAnchorMat4.clone().multiply(composeElfMatrix(0, 0, 0, Math.PI / 2, 0, 0)),
-      color: mats.furWhite.color,
+      geo: new THREE.TorusGeometry(0.218, 0.036, 10, 24),
+      matrix: hatAnchorMat4.clone().multiply(composeElfMatrix(0, 0, 0, Math.PI / 2, 0, 0, 1.02, 0.96, 0.92)),
+      color: furCreamHex,
       disposeSrc: true,
+      tintFn: shadeFur,
     });
-    const hollyMatrix = hatAnchorMat4.clone().multiply(composeElfMatrix(0.2, 0.02, 0.16, 0, 0.72, 0));
-    const leafGeo = new THREE.SphereGeometry(0.036, 6, 5);
-    const berryGeo = new THREE.SphereGeometry(0.015, 6, 5);
-    for (const angle of [-0.45, 0.45]) {
+    const hollyMatrix = hatAnchorMat4.clone().multiply(composeElfMatrix(0.185, 0.015, 0.135, 0, 0.72, 0));
+    const leafGeo = new THREE.OctahedronGeometry(0.032, 0);
+    const berryGeo = new THREE.SphereGeometry(0.015, 7, 5);
+    for (const angle of [-0.55, 0.0, 0.55]) {
       parts.push({
         geo: leafGeo,
         matrix: hollyMatrix
           .clone()
-          .multiply(composeElfMatrix(Math.sin(angle) * 0.024, 0.02, 0, 0, 0, angle, 0.55, 1.35, 0.22)),
-        color: mats.ribbonGreen.color,
+          .multiply(composeElfMatrix(Math.sin(angle) * 0.024, 0.022, 0, 0, 0, angle, 0.5, 1.32, 0.22)),
+        color: 0x15803d,
       });
     }
-    parts[parts.length - 1].disposeSrc = true;
+    leafGeo.dispose();
     for (const [bx, by, bz] of [
-      [-0.014, 0, 0.02],
-      [0.014, 0, 0.02],
-      [0, 0.018, 0.023],
+      [-0.014, 0, 0.018],
+      [0.014, 0, 0.018],
+      [0, 0.018, 0.022],
     ]) {
       parts.push({
         geo: berryGeo,
         matrix: hollyMatrix.clone().multiply(composeElfMatrix(bx, by, bz)),
-        color: mats.festiveRed.color,
+        color: 0xdc2626,
       });
     }
-    parts[parts.length - 1].disposeSrc = true;
+    berryGeo.dispose();
 
     return mergeElfPartsWithVertexColors(parts);
   });
   headGroup.add(createStaticElfMesh(headMainGeo, cache.clothVertexMat, true, false, true));
 
-  // Glossy eye components (both eyes merged into 1 mesh)
-  const eyesGeo = getOrBuildGeo(`head_eyes_${eyeTone}`, () => {
-    const scleraGeo = new THREE.SphereGeometry(0.043, 10, 8);
-    const irisGeo = new THREE.SphereGeometry(0.028, 8, 6);
-    const pupilGeo = new THREE.SphereGeometry(0.016, 7, 6);
-    const glintBigGeo = new THREE.SphereGeometry(0.0052, 5, 4);
-    const glintSmallGeo = new THREE.SphereGeometry(0.0028, 5, 4);
-    const parts: ElfVertexColorPart[] = [];
+  // Painted Expressive Glossy Eye Domes nestled inside the sculpted eye sockets
+  const atlasCol = eyeTone === 'sapphire' ? 1 : eyeTone === 'hazel' ? 2 : 0;
+  const eyesGeo = getOrBuildGeo(`v3_head_eyes_${eyeTone}`, () => {
+    const parts: Array<{ geo: THREE.BufferGeometry; matrix: THREE.Matrix4; disposeSrc: boolean }> = [];
+    const r = 0.045;
     for (const side of [-1, 1] as const) {
-      const eyeSocketMatrix = composeElfMatrix(side * 0.082, 0.038, 0.196, 0, side * 0.18, 0);
-      parts.push(
-        {
-          geo: scleraGeo,
-          matrix: eyeSocketMatrix.clone().multiply(composeElfMatrix(0, 0, 0, 0, 0, 0, 1.0, 1.12, 0.55)),
-          color: 0xfaf7f2,
-        },
-        {
-          geo: irisGeo,
-          matrix: eyeSocketMatrix
-            .clone()
-            .multiply(composeElfMatrix(-side * 0.003, 0, 0.014, 0, 0, 0, 1.0, 1.08, 0.42)),
-          color: irisHex,
-        },
-        {
-          geo: pupilGeo,
-          matrix: eyeSocketMatrix
-            .clone()
-            .multiply(composeElfMatrix(-side * 0.003, 0, 0.019, 0, 0, 0, 1.0, 1.08, 0.4)),
-          color: mats.darkCoal.color,
-        },
-        {
-          geo: glintBigGeo,
-          matrix: eyeSocketMatrix.clone().multiply(composeElfMatrix(0.008, 0.01, 0.021)),
-          color: 0xfaf7f2,
-        },
-        {
-          geo: glintSmallGeo,
-          matrix: eyeSocketMatrix.clone().multiply(composeElfMatrix(-0.008, -0.007, 0.02)),
-          color: 0xfaf7f2,
-        }
-      );
+      const dome = new THREE.SphereGeometry(r, 12, 9, 0, Math.PI, 0, Math.PI);
+      const pos = dome.getAttribute('position') as THREE.BufferAttribute;
+      const uv = dome.getAttribute('uv') as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const localU = THREE.MathUtils.clamp(0.5 + (px / r) * 0.48, 0.02, 0.98);
+        const localV = THREE.MathUtils.clamp(0.5 + (py / r) * 0.48, 0.02, 0.98);
+        uv.setXY(i, (atlasCol + localU) / 3, localV);
+      }
+      uv.needsUpdate = true;
+      const eyeSocketMatrix = composeElfMatrix(side * 0.076, 0.026, 0.186, 0, side * 0.17, 0, 1.04, 1.14, 0.50);
+      parts.push({ geo: dome, matrix: eyeSocketMatrix, disposeSrc: true });
     }
-    const merged = mergeElfPartsWithVertexColors(parts);
-    scleraGeo.dispose();
-    irisGeo.dispose();
-    pupilGeo.dispose();
-    glintBigGeo.dispose();
-    glintSmallGeo.dispose();
+    const prepared = parts.map((p) => {
+      const g = normalizeGeoForMerge(p.geo, p.matrix);
+      if (p.disposeSrc) p.geo.dispose();
+      return g;
+    });
+    const merged = mergeGeometries(prepared, false);
+    for (const g of prepared) g.dispose();
     return merged;
   });
-  headGroup.add(createStaticElfMesh(eyesGeo, cache.eyeVertexMat, false));
+  headGroup.add(createStaticElfMesh(eyesGeo, cache.eyeAtlasMat, false));
 
-  // Cheek blush (both cheeks merged into 1 mesh)
-  const blushGeo = getOrBuildGeo('head_blush', () => {
-    const parts: Array<{ geo: THREE.BufferGeometry; disposeSrc: boolean }> = [];
-    for (const side of [-1, 1] as const) {
-      const g = new THREE.PlaneGeometry(0.088, 0.06, 4, 3);
-      const bPos = g.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < bPos.count; i++) {
-        const px = bPos.getX(i);
-        const py = bPos.getY(i);
-        const yVal = -0.036 + py;
-        const ang = side * 0.52 + px * 4.4;
-        const r = sampleHeadRadius(yVal);
-        bPos.setXYZ(i, Math.sin(ang) * (r * 0.98 + 0.0022), yVal, Math.cos(ang) * (r * 0.94 + 0.0022));
-      }
-      g.computeVertexNormals();
-      parts.push({ geo: g, disposeSrc: true });
-    }
-    return mergeElfPartsPlain(parts);
-  });
-  headGroup.add(createStaticElfMesh(blushGeo, cache.cheekBlushMat, false));
-
-  // Articulated Upper Eyelids (1 merged vertex-colored mesh per eyelid inside its socket)
-  const eyelidGeo = getOrBuildGeo('head_eyelid', () =>
+  // Flush Articulated Upper Eyelids (FrontSide, matching eye dome curvature cleanly with zero protruding shelf!)
+  const eyelidGeo = getOrBuildGeo('v3_head_eyelid', () =>
     mergeElfPartsWithVertexColors([
       {
-        geo: new THREE.SphereGeometry(0.048, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.55),
-        matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.04, 1.14, 0.82),
-        color: 0xdfa380,
+        geo: new THREE.SphereGeometry(0.0462, 12, 8, 0, Math.PI, 0, Math.PI * 0.48),
+        matrix: composeElfMatrix(0, 0, 0, 0, 0, 0, 1.05, 1.15, 0.52),
+        color: 0xe6ae8c,
         disposeSrc: true,
       },
       {
-        geo: new THREE.TorusGeometry(0.0475, 0.0042, 4, 10, Math.PI),
-        matrix: composeElfMatrix(0, 0, 0, Math.PI / 2, 0, 0, 1.04, 1.0, 0.82),
-        color: 0x1f1614,
-        disposeSrc: true,
-      },
-      {
-        geo: new THREE.TorusGeometry(0.048, 0.0028, 4, 10, Math.PI * 0.9),
-        matrix: composeElfMatrix(0, 0, 0, Math.PI / 2 - 0.28, 0, 0, 1.045, 1.0, 0.825),
-        color: 0xc48c6e,
+        geo: new THREE.TorusGeometry(0.0458, 0.0028, 5, 12, Math.PI),
+        matrix: composeElfMatrix(0, 0, 0, Math.PI / 2, 0, 0, 1.05, 1.0, 0.52),
+        color: 0x3a241b,
         disposeSrc: true,
       },
     ])
@@ -1455,26 +1684,26 @@ export function createElf(
   let rightEyelid!: THREE.Group;
   for (const side of [-1, 1] as const) {
     const eyeSocket = new THREE.Group();
-    eyeSocket.position.set(side * 0.082, 0.038, 0.196);
-    eyeSocket.rotation.y = side * 0.18;
+    eyeSocket.position.set(side * 0.076, 0.026, 0.186);
+    eyeSocket.rotation.y = side * 0.17;
     eyeSocket.matrixAutoUpdate = false;
     eyeSocket.updateMatrix();
     headGroup.add(eyeSocket);
 
     const eyelidPivot = new THREE.Group();
-    eyelidPivot.position.set(0, 0.003, -0.002);
+    eyelidPivot.position.set(0, 0.001, 0);
     eyelidPivot.rotation.x = -0.62;
     eyeSocket.add(eyelidPivot);
-    eyelidPivot.add(createStaticElfMesh(eyelidGeo, cache.eyelidVertexMat, false));
+    eyelidPivot.add(createStaticElfMesh(eyelidGeo, cache.clothVertexMat, false));
 
     if (side === -1) leftEyelid = eyelidPivot;
     else rightEyelid = eyelidPivot;
   }
 
-  // 5. Slouchy Elf Hat Tip Pivot (1 merged vertex-colored mesh: hat crown + pom)
+  // 5. Gracefully Draped Stocking Hat Tip Pivot (18x14 smooth folds + fluffy pom-pom)
   const hatAnchor = new THREE.Group();
-  hatAnchor.position.set(0, 0.14, -0.015);
-  hatAnchor.rotation.x = -0.14;
+  hatAnchor.position.set(0, 0.116, -0.018);
+  hatAnchor.rotation.x = -0.16;
   hatAnchor.matrixAutoUpdate = false;
   hatAnchor.updateMatrix();
   headGroup.add(hatAnchor);
@@ -1483,28 +1712,33 @@ export function createElf(
   hatTipPivot.position.set(0, 0, 0);
   hatAnchor.add(hatTipPivot);
 
-  const hatGeo = getOrBuildGeo(`head_hat_${hatGreen ? 1 : 0}`, () => {
+  const hatGeo = getOrBuildGeo(`v3_head_hat_${hatGreen ? 1 : 0}`, () => {
     const hatCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, -0.032, 0),
-      new THREE.Vector3(0.014, 0.14, -0.02),
-      new THREE.Vector3(0.052, 0.3, -0.068),
-      new THREE.Vector3(0.11, 0.415, -0.148),
-      new THREE.Vector3(0.168, 0.445, -0.255),
+      new THREE.Vector3(0, -0.015, 0),
+      new THREE.Vector3(0.028, 0.125, -0.025),
+      new THREE.Vector3(0.098, 0.255, -0.085),
+      new THREE.Vector3(0.178, 0.34, -0.165),
+      new THREE.Vector3(0.228, 0.325, -0.25),
     ]);
     const pomPos = hatCurve.getPoint(1);
     return mergeElfPartsWithVertexColors([
       {
-        geo: createTaperedCurveGeometry(hatCurve, 16, 14, (t) =>
-          THREE.MathUtils.lerp(0.222, 0.018, Math.pow(t, 0.78))
+        geo: createTaperedCurveGeometry(hatCurve, 18, 14, (t) =>
+          THREE.MathUtils.lerp(0.212, 0.018, Math.pow(t, 0.78))
         ),
-        color: hatMat.color,
+        color: hatHex,
         disposeSrc: true,
+        tintFn: (_x, y, _z, _nx, ny, _nz, c) => {
+          if (y < 0.06) c.multiplyScalar(0.84);
+          else if (ny > 0.25) c.multiplyScalar(1.08);
+        },
       },
       {
-        geo: new THREE.SphereGeometry(0.068, 9, 7),
+        geo: new THREE.SphereGeometry(0.068, 12, 10),
         matrix: composeElfMatrix(pomPos.x, pomPos.y, pomPos.z),
-        color: mats.furWhite.color,
+        color: furCreamHex,
         disposeSrc: true,
+        tintFn: shadeFur,
       },
     ]);
   });
