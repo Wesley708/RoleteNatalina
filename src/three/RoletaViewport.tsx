@@ -314,55 +314,55 @@ export const OWL_CHRISTMAS_TRIVIA: CharacterDialogueEntry[] = [
     icon: '🦉',
     bubbleIcon: 'star',
     title: 'Árvores de Luzes Antigas',
-    text: 'Uhuu! As primeiras árvores de Natal decoradas surgiram na Alemanha no século XVI, enfeitadas com maçãs vermelhas, nozes e velinhas.',
+    text: 'Uhuu! As primeiras árvores de Natal decoradas surgiram na Alemanha no século XVI, enfeitadas com maçãs vermelhas, nozes e velinhas acesas.',
   },
   {
     icon: '🦉',
     bubbleIcon: 'note',
     title: 'Jingle Bells no Espaço',
-    text: 'Em 1965, astronautas da missão Gemini 6 tocaram "Jingle Bells" com gaita e guizos em órbita — foi a primeira música natalina fora da Terra!',
+    text: 'Em 1965, astronautas da missão Gemini 6 tocaram "Jingle Bells" com gaita e guizos em órbita — foi a primeira música tocada fora da Terra!',
   },
   {
     icon: '🦉',
     bubbleIcon: 'gift',
     title: 'O CEP Secreto do Noel',
-    text: 'No Canadá existe um código postal oficial só para o Papai Noel: H0H 0H0! Voluntários respondem milhões de cartinhas do mundo todo.',
+    text: 'No Canadá existe um código postal oficial só para o Papai Noel: H0H 0H0! Voluntários respondem milhões de cartinhas de crianças do mundo todo.',
   },
   {
     icon: '🦉',
     bubbleIcon: 'moon',
     title: 'Segredo das Corujas-das-Neves',
-    text: 'Nós temos penas fofinhas até nos dedos para caminhar no gelo sem sentir frio — e podemos girar a cabeça até 270 graus!',
+    text: 'Nós temos penas fofinhas até nos dedos para caminhar no gelo sem sentir frio — e podemos girar a cabeça até 270 graus sem mover o corpo!',
   },
   {
     icon: '🦉',
     bubbleIcon: 'star',
     title: 'Gigante Flutuante do Brasil',
-    text: 'Sabia que o Brasil já entrou para os recordes com a maior árvore de Natal flutuante do mundo, iluminando a Lagoa no Rio de Janeiro?',
+    text: 'Sabia que o Brasil já entrou para os recordes com a maior árvore de Natal flutuante do mundo, iluminando as águas da Lagoa no Rio de Janeiro?',
   },
   {
     icon: '🦉',
     bubbleIcon: 'gift',
     title: 'Meias Perto da Lareira',
-    text: 'Pendurar meias na lareira vem da lenda de São Nicolau, que deixou moedas de ouro caírem direto dentro delas pela chaminé durante a noite.',
+    text: 'Pendurar meias na lareira vem da lenda de São Nicolau, que deixou saquinhos de ouro caírem direto dentro delas pela chaminé durante a noite.',
   },
   {
     icon: '🦉',
     bubbleIcon: 'heart',
     title: 'O Primeiro Cartão de Natal',
-    text: 'O primeiro cartão de Natal impresso nasceu em Londres, em 1843, criado por Sir Henry Cole — e desde então já levou bilhões de abraços!',
+    text: 'O primeiro cartão de Natal impresso nasceu em Londres, em 1843, criado por Sir Henry Cole — e desde então já levou bilhões de abraços.',
   },
   {
     icon: '🦉',
     bubbleIcon: 'star',
     title: 'A História de Rudolph',
-    text: 'Rudolph, a rena do nariz vermelho, nasceu em 1939 num livrinho ilustrado de Robert L. May para arrancar sorrisos nas noites frias.',
+    text: 'Rudolph, a rena do nariz vermelho, nasceu em 1939 num livrinho ilustrado de Robert L. May para arrancar sorrisos em noites frias de nevasca.',
   },
   {
     icon: '🦉',
     bubbleIcon: 'apple',
     title: 'Guirlandas de Boas-Vindas',
-    text: 'Na antiguidade, ramos verdes em círculo simbolizavam vida eterna no inverno rigoroso — por isso penduramos guirlandas nas portas!',
+    text: 'Na antiguidade, ramos verdes em círculo simbolizavam a vida eterna que resiste ao inverno — por isso penduramos guirlandas nas portas!',
   },
   {
     icon: '🦉',
@@ -370,68 +370,212 @@ export const OWL_CHRISTMAS_TRIVIA: CharacterDialogueEntry[] = [
     title: 'O Silêncio Mágico da Neve',
     text: 'Quando neva muito, a vila parece em paz absoluta porque os flocos fofos criam milhões de almofadinhas de ar que absorvem o som.',
   },
+  {
+    icon: '🦉',
+    bubbleIcon: 'star',
+    title: 'O Primeiro Presépio da História',
+    text: 'Foi São Francisco de Assis quem montou o primeiro presépio vivo do mundo, em 1223, numa gruta na Itália, usando palha, um boi e um jumento reais!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'star',
+    title: 'Luzes Elétricas na Árvore',
+    text: 'As primeiras luzinhas elétricas natalinas foram criadas em 1882 por Edward Johnson, sócio de Thomas Edison, aposentando as perigosas velas de cera.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'note',
+    title: 'Noite Feliz no Violão',
+    text: 'A canção "Noite Feliz" nasceu em 1818 na Áustria. Como o órgão da paróquia quebrou por causa de ratos no fole, a melodia foi composta no violão!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'candycane',
+    title: 'Origem da Bengala Doce',
+    text: 'A bengala doce listrada foi criada na Alemanha com o formato curvo do cajado dos pastores, para manter o coral de crianças em silêncio na igreja.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'moon',
+    title: 'Olhos que Mudam de Cor',
+    text: 'As renas do Ártico mudam a cor dos olhos: dourados no verão e azul-escuro profundo no inverno! Isso ajuda a enxergar melhor na escuridão polar.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'cookie',
+    title: 'Bonecos de Gengibre Reais',
+    text: 'A Rainha Elizabeth I da Inglaterra foi quem popularizou os bonecos de biscoito de gengibre: seus cozinheiros moldavam o doce com o rosto dos convidados!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'snowflake',
+    title: 'Cristais Únicos de Neve',
+    text: 'Cada floco de neve é uma escultura de gelo hexagonal única! As combinações de umidade e temperatura na nuvem tornam impossível achar dois idênticos.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'star',
+    title: 'A Estrela no Céu Antigo',
+    text: 'Astrônomos apontam que a lendária Estrela de Belém pode ter sido uma raríssima conjunção brilhante entre os planetas Júpiter e Saturno no céu noturno.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'cookie',
+    title: 'A Lenda do Panetone',
+    text: 'Conta a lenda italiana que um humilde ajudante de padaria chamado Toni criou um pão doce com frutas para salvar a ceia de um nobre em Milão: o "Pane di Toni"!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'moon',
+    title: 'A Noite Mais Longa do Ano',
+    text: 'O solstício de inverno no hemisfério norte é a noite mais longa de todas. As luzes acesas nas janelas eram convites de esperança para o retorno do sol.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'gift',
+    title: 'A Trégua de Natal de 1914',
+    text: 'Na Primeira Guerra Mundial, soldados inimigos cessaram fogo na véspera de Natal: saíram das trincheiras, cantaram Noite Feliz e trocaram doces na neve.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'star',
+    title: 'Terra Mais Brilhante do Espaço',
+    text: 'Imagens de satélites da NASA revelam que cidades do mundo inteiro chegam a ficar até 50% mais iluminadas durante as semanas de celebração do Natal!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'apple',
+    title: 'O Rito da Ceia à Meia-Noite',
+    text: 'A tradição de cear na véspera (dia 24) veio dos antigos banquetes de vigília sagrada, que só eram servidos após a missa e os sinos tocarem à meia-noite.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'snowflake',
+    title: 'Voo 100% Silencioso',
+    text: 'Nossas asas têm franjas aveludadas que quebram a turbulência do ar. Podemos voar a centímetros de uma presa na neve sem fazer o menor barulho!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'gift',
+    title: 'O Vermelho do Bom Velhinho',
+    text: 'Embora muitos achem que o traje vermelho veio de refrigerantes, ele já aparecia em ilustrações de Thomas Nast na década de 1870, inspirado em mantos episcopais.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'heart',
+    title: 'O Beijo sob o Visco',
+    text: 'A planta de visco verde nos portais vem de antigas lendas celtas e nórdicas: passar sob ela era sinal de amizade e paz duradoura entre famílias.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'star',
+    title: 'O Balé Quebra-Nozes',
+    text: 'O famoso balé Quebra-Nozes de Tchaikovsky estreou em 1892 na Rússia. Hoje, é encenado em quase todos os teatros do mundo durante as festas de fim de ano.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'fish',
+    title: 'Ceia dos Sete Peixes',
+    text: 'Na Itália e em famílias mediterrâneas, a véspera de Natal costuma ter a "Festa dos Sete Peixes", uma refeição farta de frutos do mar antes da missa.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'snowflake',
+    title: 'Tradição Curiosa no Japão',
+    text: 'No Japão, uma campanha promocional em 1974 transformou baldes de frango frito no prato mais disputado do Natal, com reservas feitas semanas antes!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'candycane',
+    title: 'Velocidade Mágica do Trenó',
+    text: 'Físicos já calcularam: para visitar todas as crianças no mundo em uma noite, o trenó do Papai Noel precisaria cruzar os fusos horários a mais de 1.000 km/s!',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'star',
+    title: 'Vila Encantada de Rovaniemi',
+    text: 'Na Lapônia finlandesa existe uma vila natalina real no Círculo Polar Ártico, onde visitantes podem cruzar a linha polar e ver auroras boreais quase toda noite.',
+  },
+  {
+    icon: '🦉',
+    bubbleIcon: 'apple',
+    title: 'Castanhas Quentes na Neve',
+    text: 'Assar castanhas portuguesas na brasa ao ar livre é uma das memórias mais antigas de inverno na Europa, aquecendo os dedos e enchendo as ruas de aroma doce.',
+  },
 ];
 
 export const SNOWMAN_CHRISTMAS_JOKES: CharacterDialogueEntry[] = [
   {
     icon: '⛄',
-    bubbleIcon: 'snowflake',
-    title: 'Previsão do Tempo',
-    text: 'Por que eu confiro a previsão do tempo todo santo dia? Porque o meu maior pesadelo é acordar e descobrir que virei piscina!',
-  },
-  {
-    icon: '⛄',
     bubbleIcon: 'carrot',
-    title: 'Cardápio Proibido',
-    text: 'Na ceia de Natal eu encaro quase tudo, menos sopa bem quentinha... Se eu tomar uma colherada, viro caldo de cenoura na hora!',
+    title: 'Sumiço Misterioso',
+    text: 'Acordar sem nariz não é o pior. O pior é cruzar com um coelho mastigando feliz e fingindo que nunca te viu na vida!',
   },
   {
     icon: '⛄',
     bubbleIcon: 'snowflake',
-    title: 'Discussão Congelada',
-    text: 'Sabe o que um boneco de neve falou pro outro depois de uma briga? "Ei, para de me dar um gelo, eu já tô congelado faz tempo!"',
+    title: 'Convite Suspeito',
+    text: 'Os duendes vivem me chamando pra "esquentar as mãos" na fogueira da praça. Eu até gosto deles, mas isso já tá com cara de cilada!',
   },
   {
     icon: '⛄',
-    bubbleIcon: 'gift',
-    title: 'Cochilo Estratégico',
-    text: 'Na véspera de Natal, eu sempre tiro uma soneca dentro do freezer — é o único jeito de não derreter de ansiedade pelos presentes!',
+    bubbleIcon: 'snowflake',
+    title: 'Parentes Voando',
+    text: 'Eu fico tenso nessa guerra de bolas de neve! Pra vocês é diversão, mas pra mim vocês estão literalmente arremessando meus parentes!',
   },
   {
     icon: '⛄',
     bubbleIcon: 'star',
-    title: 'Herói Favorito da Praça',
-    text: 'Qual é o super-herói favorito aqui da vila? O Homem-Gelo! Porque o Tocha Humana ninguém tem coragem de convidar pra ceia!',
+    title: 'Elegância Incompleta',
+    text: 'Me deram cachecol e cartola chique, mas esqueceram das pernas. Se aparecer um cachorro curioso aqui na praça, eu tô indefeso!',
   },
   {
     icon: '⛄',
     bubbleIcon: 'carrot',
-    title: 'Olho no Meu Nariz!',
-    text: 'Outro dia vi um coelhinho me encarando todo fofo e já avisei: "Pode ir tirando o olho, amigo, esse nariz de cenoura já tem dono!"',
-  },
-  {
-    icon: '⛄',
-    bubbleIcon: 'star',
-    title: 'Farol de Neblina',
-    text: 'Por que a rena do nariz vermelho nunca se perde na nevasca? Porque ela já saiu de fábrica com farol de neblina ligado!',
+    title: 'Terremoto no Globo',
+    text: 'Morar num globo de neve é paz pura... até você apertar F, chacoalhar tudo e eu ter que catar meu nariz no meio da nevasca!',
   },
   {
     icon: '⛄',
     bubbleIcon: 'gift',
-    title: 'Chaminé Entupida',
-    text: 'O que o Papai Noel faz quando a chaminé entope de neve? Ele aperta a campainha e entrega tudo pelo serviço expresso Noel-Ex!',
+    title: 'Pedido de Férias',
+    text: 'Na cartinha pro Papai Noel, pedi férias na praia do Nordeste. Ele me mandou um balde de plástico e um bilhete: "Nem tente."',
+  },
+  {
+    icon: '⛄',
+    bubbleIcon: 'snowflake',
+    title: 'Clima no Trabalho',
+    text: 'Todo mundo reclama de "clima frio no trabalho", menos eu: se a oficina esquentar dez graus, eu viro poça no meio do expediente!',
+  },
+  {
+    icon: '⛄',
+    bubbleIcon: 'heart',
+    title: 'Fora Congelante',
+    text: 'Tentei puxar papo com a boneca de neve da outra rua e tomei um fora: ela disse que eu sou frio demais e sem coração. Injustiça!',
+  },
+  {
+    icon: '⛄',
+    bubbleIcon: 'candycane',
+    title: 'Turbinada na Veia',
+    text: 'As renas disfarçam, mas depois da terceira cenoura já saem correndo igual quem lembrou na esquina que deixou o fogão ligado!',
   },
   {
     icon: '⛄',
     bubbleIcon: 'cookie',
-    title: 'Dieta no Polo Norte',
-    text: 'Tentei começar uma dieta aqui na praça, mas não deu certo: qualquer sobremesa de Natal já sai naturalmente em ponto de sorvete!',
+    title: 'Tentação Perigosa',
+    text: 'Falaram que chocolate quente cura qualquer tristeza. Fui cheirar a caneca de perto e quase evaporei antes do primeiro gole!',
+  },
+  {
+    icon: '⛄',
+    bubbleIcon: 'moon',
+    title: 'Reflexo no Lago',
+    text: 'Fui conferir meu visual no lago congelado e levei um susto: "Ué, quem empilhou três bolas de sorvete com uns carvões?!"',
   },
   {
     icon: '⛄',
     bubbleIcon: 'snowflake',
-    title: 'Academia de Inverno',
-    text: 'Como os bonecos de neve mantêm a forma? Fazendo levantamento de flocos e bastante alongamento para não perder a barriga redonda!',
+    title: 'Dezembro no Brasil',
+    text: 'Enquanto metade do Brasil derrete no calor de dezembro, eu tô aqui num resort vip de ar-condicionado natural. Privilégios!',
   },
 ];
 
@@ -4856,9 +5000,10 @@ uniform float uWhipZ;${extraVertAttr}`
           { px: 36, lh: 47 },
           { px: 32, lh: 42 },
           { px: 28, lh: 37 },
+          { px: 24, lh: 32 },
         ];
-        let chosenPx = 28;
-        let chosenLh = 37;
+        let chosenPx = 24;
+        let chosenLh = 32;
         let lines = wrapLines(chosenPx);
         for (const preset of presets) {
           const candidate = wrapLines(preset.px);
@@ -5667,9 +5812,145 @@ uniform float uWhipZ;${extraVertAttr}`
         return { seat: null, distance: Infinity };
       };
 
-      let elfTipIndex = 0;
-      let owlTriviaIndex = 0;
-      let snowmanJokeIndex = 0;
+      // Persistent non-repeating trivia & dialogue decks (never restarts from beginning when clicked again or on reload)
+      const getNextOwlTrivia = () => {
+        const TOTAL = OWL_CHRISTMAS_TRIVIA.length;
+        let cursor = 0;
+        let order: number[] = [];
+        try {
+          const storedCursor = localStorage.getItem('roleta_owl_trivia_cursor_v3');
+          if (storedCursor !== null) {
+            const parsed = parseInt(storedCursor, 10);
+            if (!isNaN(parsed) && parsed >= 0) cursor = parsed;
+          }
+          const rawOrder = localStorage.getItem('roleta_owl_trivia_order_v3');
+          if (rawOrder) {
+            const parsedOrder = JSON.parse(rawOrder);
+            if (Array.isArray(parsedOrder) && parsedOrder.length === TOTAL) {
+              order = parsedOrder;
+            }
+          }
+        } catch {
+          // ignore localStorage access limitations
+        }
+
+        if (order.length !== TOTAL) {
+          order = Array.from({ length: TOTAL }, (_, i) => i);
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+          cursor = 0;
+        }
+
+        if (cursor >= TOTAL) {
+          const lastIndex = order[TOTAL - 1];
+          order = Array.from({ length: TOTAL }, (_, i) => i);
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+          if (order[0] === lastIndex && TOTAL > 1) {
+            [order[0], order[1]] = [order[1], order[0]];
+          }
+          cursor = 0;
+        }
+
+        const chosenIdx = order[cursor];
+        const displayStep = cursor + 1;
+        cursor++;
+
+        try {
+          localStorage.setItem('roleta_owl_trivia_cursor_v3', String(cursor));
+          localStorage.setItem('roleta_owl_trivia_order_v3', JSON.stringify(order));
+        } catch {}
+
+        return {
+          entry: OWL_CHRISTMAS_TRIVIA[chosenIdx],
+          step: displayStep,
+          total: TOTAL,
+        };
+      };
+
+      const getNextSnowmanJoke = () => {
+        const TOTAL = SNOWMAN_CHRISTMAS_JOKES.length;
+        let cursor = 0;
+        let order: number[] = [];
+        try {
+          const storedCursor = localStorage.getItem('roleta_snowman_joke_cursor_v3');
+          if (storedCursor !== null) {
+            const parsed = parseInt(storedCursor, 10);
+            if (!isNaN(parsed) && parsed >= 0) cursor = parsed;
+          }
+          const rawOrder = localStorage.getItem('roleta_snowman_joke_order_v3');
+          if (rawOrder) {
+            const parsedOrder = JSON.parse(rawOrder);
+            if (Array.isArray(parsedOrder) && parsedOrder.length === TOTAL) {
+              order = parsedOrder;
+            }
+          }
+        } catch {}
+
+        if (order.length !== TOTAL) {
+          order = Array.from({ length: TOTAL }, (_, i) => i);
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+          cursor = 0;
+        }
+
+        if (cursor >= TOTAL) {
+          const lastIndex = order[TOTAL - 1];
+          order = Array.from({ length: TOTAL }, (_, i) => i);
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+          if (order[0] === lastIndex && TOTAL > 1) {
+            [order[0], order[1]] = [order[1], order[0]];
+          }
+          cursor = 0;
+        }
+
+        const chosenIdx = order[cursor];
+        const displayStep = cursor + 1;
+        cursor++;
+
+        try {
+          localStorage.setItem('roleta_snowman_joke_cursor_v3', String(cursor));
+          localStorage.setItem('roleta_snowman_joke_order_v3', JSON.stringify(order));
+        } catch {}
+
+        return {
+          entry: SNOWMAN_CHRISTMAS_JOKES[chosenIdx],
+          step: displayStep,
+          total: TOTAL,
+        };
+      };
+
+      const getNextElfTip = () => {
+        const TOTAL = ELF_GAMEPLAY_TIPS.length;
+        let cursor = 0;
+        try {
+          const stored = localStorage.getItem('roleta_elf_tip_cursor_v3');
+          if (stored !== null) {
+            const parsed = parseInt(stored, 10);
+            if (!isNaN(parsed) && parsed >= 0) cursor = parsed;
+          }
+        } catch {}
+        const chosenIdx = cursor % TOTAL;
+        cursor = (cursor + 1) % TOTAL;
+        try {
+          localStorage.setItem('roleta_elf_tip_cursor_v3', String(cursor));
+        } catch {}
+        return {
+          entry: ELF_GAMEPLAY_TIPS[chosenIdx],
+          step: chosenIdx + 1,
+          total: TOTAL,
+        };
+      };
+
       let activeTipActor: AnimatedActor | null = null;
       let activeTipTimer = 0;
 
@@ -5702,18 +5983,16 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 14
         );
 
-        const tipIdx = elfTipIndex % ELF_GAMEPLAY_TIPS.length;
-        elfTipIndex++;
-        const tipEntry = ELF_GAMEPLAY_TIPS[tipIdx];
+        const tip = getNextElfTip();
 
         activeTipActor = elf;
         activeTipTimer = 8.5;
         renderTipCanvas({
           speaker: 'elf',
-          title: tipEntry.title,
-          text: tipEntry.text,
-          iconItem: tipEntry.bubbleIcon,
-          pageLabel: `${tipIdx + 1}/${ELF_GAMEPLAY_TIPS.length}`,
+          title: tip.entry.title,
+          text: tip.entry.text,
+          iconItem: tip.entry.bubbleIcon,
+          pageLabel: `${tip.step}/${tip.total}`,
         });
         tipBubbleMesh.visible = true;
 
@@ -5754,18 +6033,16 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 12
         );
 
-        const triviaIdx = owlTriviaIndex % OWL_CHRISTMAS_TRIVIA.length;
-        owlTriviaIndex++;
-        const triviaEntry = OWL_CHRISTMAS_TRIVIA[triviaIdx];
+        const trivia = getNextOwlTrivia();
 
         activeTipActor = owl;
         activeTipTimer = 8.5;
         renderTipCanvas({
           speaker: 'owl',
-          title: triviaEntry.title,
-          text: triviaEntry.text,
-          iconItem: triviaEntry.bubbleIcon,
-          pageLabel: `${triviaIdx + 1}/${OWL_CHRISTMAS_TRIVIA.length}`,
+          title: trivia.entry.title,
+          text: trivia.entry.text,
+          iconItem: trivia.entry.bubbleIcon,
+          pageLabel: `${trivia.step}/${trivia.total}`,
         });
         tipBubbleMesh.visible = true;
 
@@ -5791,18 +6068,16 @@ uniform float uWhipZ;${extraVertAttr}`
           isLow ? 8 : 14
         );
 
-        const jokeIdx = snowmanJokeIndex % SNOWMAN_CHRISTMAS_JOKES.length;
-        snowmanJokeIndex++;
-        const jokeEntry = SNOWMAN_CHRISTMAS_JOKES[jokeIdx];
+        const joke = getNextSnowmanJoke();
 
         activeTipActor = snowman;
         activeTipTimer = 8.5;
         renderTipCanvas({
           speaker: 'snowman',
-          title: jokeEntry.title,
-          text: jokeEntry.text,
-          iconItem: jokeEntry.bubbleIcon,
-          pageLabel: `${jokeIdx + 1}/${SNOWMAN_CHRISTMAS_JOKES.length}`,
+          title: joke.entry.title,
+          text: joke.entry.text,
+          iconItem: joke.entry.bubbleIcon,
+          pageLabel: `${joke.step}/${joke.total}`,
         });
         tipBubbleMesh.visible = true;
 
