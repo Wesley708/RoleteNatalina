@@ -1642,10 +1642,45 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
         z: number,
         clearR = 2.6,
         obstacleR = 0,
-        modelId?: SceneModelId
+        modelId?: SceneModelId,
+        customHeight?: number,
+        customJumpable?: boolean
       ) => {
         occupiedSpots.push({ x, z, r: clearR });
-        if (obstacleR > 0) pushTaggedObstacle(modelId, { x, z, r: obstacleR });
+        if (obstacleR > 0) {
+          const isJumpable =
+            customJumpable !== undefined
+              ? customJumpable
+              : modelId === 'benches' ||
+                modelId === 'campfire' ||
+                modelId === 'drum' ||
+                modelId === 'snowmen' ||
+                modelId === 'signpost' ||
+                modelId === 'sleigh';
+          const defHeight =
+            customHeight !== undefined
+              ? customHeight
+              : modelId === 'benches'
+                ? 0.52
+                : modelId === 'campfire'
+                  ? 0.70
+                  : modelId === 'drum'
+                    ? 0.62
+                    : modelId === 'snowmen'
+                      ? 1.25
+                      : modelId === 'signpost'
+                        ? 0.75
+                        : modelId === 'sleigh'
+                          ? 0.85
+                          : 4.5;
+          pushTaggedObstacle(modelId, {
+            x,
+            z,
+            r: obstacleR,
+            height: defHeight,
+            jumpable: isJumpable,
+          });
+        }
       };
 
       // === COHESIVE BRICK & SANDSTONE VILLAGE PATHWAY NETWORK ===
@@ -2358,11 +2393,13 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       const pondZ = 6.8;
       const pondStation = createFrozenPondStation(sharedMats, groundHeightAt, pondX, pondZ);
       registerVillagePickupStation(pondStation, pondX, pondZ, 0, 4.1, 0);
-      pushTaggedObstacle('pickupStations', { x: pondX + 0.32, z: pondZ, r: 1.48 });
+      // Open ice surface across the frozen pond (walkable & jumpable with ice slide feel)
       pushTaggedObstacle('pickupStations', {
         x: pondX + pondStation.pickupLocalX,
         z: pondZ + pondStation.pickupLocalZ,
         r: 0.42,
+        height: 0.35,
+        jumpable: true,
       });
 
       const teamCenterX = sleighX + sleighFwdX * 2.55;
@@ -2445,7 +2482,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       brazier.position.set(fireX, fireY, fireZ);
       dioramaGroup.add(brazier);
       markSpot(fireX, fireZ, 3.6, 1.05, 'campfire');
-      const brazierCollider: CircleCollider = { x: fireX, z: fireZ, r: 1.35 };
+      const brazierCollider: CircleCollider = { x: fireX, z: fireZ, r: 1.25, height: 0.68, jumpable: true };
 
       const brazierFireGeo = new THREE.CylinderGeometry(0.92, 0.96, 1.25, 10);
       const brazierFireCollider = new THREE.Mesh(brazierFireGeo, benchColliderMat);
@@ -11658,6 +11695,7 @@ uniform float uWhipZ;${extraVertAttr}`
           }
 
           if (brazier.visible) {
+            (brazier as any).update?.(totalElapsed);
             hearthCrackleTimer -= dt;
             if (hearthCrackleTimer <= 0) {
               hearthCrackleTimer = 1.15 + Math.random() * 1.15;

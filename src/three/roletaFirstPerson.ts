@@ -20,6 +20,8 @@ export interface CircleCollider {
   z: number;
   r: number;
   disabled?: boolean;
+  height?: number;
+  jumpable?: boolean;
 }
 
 export interface FirstPersonOptions {
@@ -1392,58 +1394,128 @@ export function createFirstPersonController(
       else playerPos.x = bx;
     }
 
-    // 3. Keep out of Workshop Cabin, Campfire Brazier, props, and tree trunks
-    const pushCircle = (cx: number, cz: number, minRad: number) => {
+    // Current vertical clearance of player's feet or reindeer's belly above local ground
+    const currentGroundY = groundHeightAt(playerPos.x, playerPos.z);
+    const footY = mountedDeer
+      ? currentGroundY + rideJumpY
+      : playerPos.y - 1.64;
+    const jumpElevation = Math.max(0, footY - currentGroundY);
+
+    // 3. Keep out of cabins, props, trees, and obstacles (skipping if jumped over)
+    const pushCircle = (
+      cx: number,
+      cz: number,
+      minRad: number,
+      obstacleHeight = 4.5,
+      jumpable = false
+    ) => {
       const dx = playerPos.x - cx;
       const dz = playerPos.z - cz;
       const dist = Math.hypot(dx, dz);
       if (dist < minRad && dist > 0.0001) {
+        // If obstacle is jumpable and feet/mount are high enough, allow flying over it
+        if (jumpable && jumpElevation >= obstacleHeight - 0.12) {
+          return;
+        }
         const push = minRad / dist;
         playerPos.x = cx + dx * push;
         playerPos.z = cz + dz * push;
       }
     };
+
     for (let i = 0; i < houseColliders.length; i++) {
       const hc = houseColliders[i];
       if (hc.disabled) continue;
-      pushCircle(hc.x, hc.z, hc.r + 0.15 + extraPad);
+      pushCircle(hc.x, hc.z, hc.r + 0.15 + extraPad, hc.height ?? 4.5, hc.jumpable ?? false);
     }
     if (!isWheelVisible || isWheelVisible()) {
-      // Keep out of expanded Roleta foot gift clusters (preserving center front approach)
-      pushCircle(-1.72 * WHEEL_SCALE, 1.24 * WHEEL_SCALE, 0.85 * WHEEL_SCALE + extraPad * 0.5);
-      pushCircle(-2.54 * WHEEL_SCALE, 1.08 * WHEEL_SCALE, 0.56 * WHEEL_SCALE + extraPad * 0.5);
-      pushCircle(1.72 * WHEEL_SCALE, 1.24 * WHEEL_SCALE, 0.85 * WHEEL_SCALE + extraPad * 0.5);
-      pushCircle(2.54 * WHEEL_SCALE, 1.06 * WHEEL_SCALE, 0.56 * WHEEL_SCALE + extraPad * 0.5);
-      pushCircle(-3.22 * WHEEL_SCALE, 0.22 * WHEEL_SCALE, 0.48 * WHEEL_SCALE + extraPad * 0.5);
-      pushCircle(3.22 * WHEEL_SCALE, 0.18 * WHEEL_SCALE, 0.48 * WHEEL_SCALE + extraPad * 0.5);
-      pushCircle(-1.95 * WHEEL_SCALE, -1.52 * WHEEL_SCALE, 0.52 * WHEEL_SCALE + extraPad * 0.5);
-      pushCircle(1.56 * WHEEL_SCALE, -1.52 * WHEEL_SCALE, 0.72 * WHEEL_SCALE + extraPad * 0.5);
+      // Keep out of expanded Roleta foot gift clusters (jumpable with sufficient leap)
+      pushCircle(-1.72 * WHEEL_SCALE, 1.24 * WHEEL_SCALE, 0.85 * WHEEL_SCALE + extraPad * 0.5, 0.75, true);
+      pushCircle(-2.54 * WHEEL_SCALE, 1.08 * WHEEL_SCALE, 0.56 * WHEEL_SCALE + extraPad * 0.5, 0.75, true);
+      pushCircle(1.72 * WHEEL_SCALE, 1.24 * WHEEL_SCALE, 0.85 * WHEEL_SCALE + extraPad * 0.5, 0.75, true);
+      pushCircle(2.54 * WHEEL_SCALE, 1.06 * WHEEL_SCALE, 0.56 * WHEEL_SCALE + extraPad * 0.5, 0.75, true);
+      pushCircle(-3.22 * WHEEL_SCALE, 0.22 * WHEEL_SCALE, 0.48 * WHEEL_SCALE + extraPad * 0.5, 0.75, true);
+      pushCircle(3.22 * WHEEL_SCALE, 0.18 * WHEEL_SCALE, 0.48 * WHEEL_SCALE + extraPad * 0.5, 0.75, true);
+      pushCircle(-1.95 * WHEEL_SCALE, -1.52 * WHEEL_SCALE, 0.52 * WHEEL_SCALE + extraPad * 0.5, 0.75, true);
+      pushCircle(1.56 * WHEEL_SCALE, -1.52 * WHEEL_SCALE, 0.72 * WHEEL_SCALE + extraPad * 0.5, 0.75, true);
     }
     if (!brazierCollider.disabled) {
-      pushCircle(brazierCollider.x, brazierCollider.z, brazierCollider.r + extraPad);
+      pushCircle(
+        brazierCollider.x,
+        brazierCollider.z,
+        brazierCollider.r + extraPad,
+        brazierCollider.height ?? 0.70,
+        brazierCollider.jumpable ?? true
+      );
     }
     for (let i = 0; i < extraObstacles.length; i++) {
       const ob = extraObstacles[i];
       if (ob.disabled) continue;
-      pushCircle(ob.x, ob.z, ob.r + 0.35 + extraPad);
+      pushCircle(
+        ob.x,
+        ob.z,
+        ob.r + 0.35 + extraPad,
+        ob.height ?? 0.65,
+        ob.jumpable ?? false
+      );
     }
     for (let i = 0; i < treeColliders.length; i++) {
       const tr = treeColliders[i];
       if (tr.disabled) continue;
-      pushCircle(tr.x, tr.z, tr.r + 0.36 + extraPad);
+      pushCircle(tr.x, tr.z, tr.r + 0.36 + extraPad, tr.height ?? 4.5, tr.jumpable ?? false);
     }
     const giftCol = getGiftCollider?.();
     if (giftCol) {
-      pushCircle(giftCol.x, giftCol.z, giftCol.r + 0.35 + extraPad);
+      pushCircle(
+        giftCol.x,
+        giftCol.z,
+        giftCol.r + 0.35 + extraPad,
+        giftCol.height ?? 0.70,
+        giftCol.jumpable ?? true
+      );
     }
     // Keep mounted reindeer from clipping into other reindeer
     if (ignoreDeer) {
       for (let i = 0; i < deerPool.length; i++) {
         const other = deerPool[i];
         if (other === ignoreDeer || !other.group.visible) continue;
-        pushCircle(other.group.position.x, other.group.position.z, 1.68);
+        pushCircle(other.group.position.x, other.group.position.z, 1.68, 1.45, true);
       }
     }
+  };
+
+  const getPlatformSurfaceY = (x: number, z: number, currentFootY: number): number => {
+    const baseGy = groundHeightAt(x, z);
+    let highestSurfaceY = baseGy;
+
+    for (let i = 0; i < extraObstacles.length; i++) {
+      const ob = extraObstacles[i];
+      if (ob.disabled || !ob.jumpable) continue;
+      const obH = ob.height ?? 0.52;
+      if (obH <= 0.15) continue; // flat ground features like the pond do not raise the standing floor
+      const dist = Math.hypot(x - ob.x, z - ob.z);
+      if (dist <= ob.r + 0.25) {
+        const surfaceY = baseGy + obH;
+        if (currentFootY >= surfaceY - 0.35) {
+          if (surfaceY > highestSurfaceY) {
+            highestSurfaceY = surfaceY;
+          }
+        }
+      }
+    }
+
+    if (!brazierCollider.disabled && brazierCollider.jumpable) {
+      const dist = Math.hypot(x - brazierCollider.x, z - brazierCollider.z);
+      if (dist <= brazierCollider.r) {
+        const hearthH = brazierCollider.height ?? 0.68;
+        const surfaceY = groundHeightAt(brazierCollider.x, brazierCollider.z) + hearthH;
+        if (currentFootY >= surfaceY - 0.35 && surfaceY > highestSurfaceY) {
+          highestSurfaceY = surfaceY;
+        }
+      }
+    }
+
+    return highestSurfaceY;
   };
 
   const findNearbyReindeer = (maxDist = 3.85): AnimatedActor | null => {
@@ -1931,7 +2003,7 @@ export function createFirstPersonController(
 
           const deerPitchMul = 0.86 + ((Math.abs(deer.phase) * 1.19) % 1) * 0.28;
           if (allowInput && isRideGrounded && (keysDown.has('Space') || jumpQueued)) {
-            rideJumpVelY = 6.95 + trustLevel * 0.24;
+            rideJumpVelY = 7.45 + trustLevel * 0.35;
             isRideGrounded = false;
             roletaAudio.playReindeerSound(0, 0.72, 'leap', deerPitchMul, 1, true);
           }
@@ -2082,20 +2154,24 @@ export function createFirstPersonController(
             targetVz = (fwdZ * nf + rightZ * nr) * maxSpeed;
           }
 
-          velX = THREE.MathUtils.damp(velX, targetVx, 11, dt);
-          velZ = THREE.MathUtils.damp(velZ, targetVz, 11, dt);
+          const dampRate = isGrounded ? 11 : 4.0;
+          velX = THREE.MathUtils.damp(velX, targetVx, dampRate, dt);
+          velZ = THREE.MathUtils.damp(velZ, targetVz, dampRate, dt);
 
           playerPos.x += velX * dt;
           playerPos.z += velZ * dt;
           resolveGroundAndObstacles();
 
           if (allowInput && isGrounded && (keysDown.has('Space') || jumpQueued)) {
-            velY = 5.55;
+            velY = sprinting ? 6.75 : 6.15;
             isGrounded = false;
           }
           jumpQueued = false;
 
-          const targetEyeY = groundHeightAt(playerPos.x, playerPos.z) + 1.64;
+          const currentFootY = playerPos.y - 1.64;
+          const standGy = getPlatformSurfaceY(playerPos.x, playerPos.z, currentFootY);
+          const targetEyeY = standGy + 1.64;
+
           if (!isGrounded) {
             velY -= 16.0 * dt;
             playerPos.y += velY * dt;
@@ -2105,7 +2181,13 @@ export function createFirstPersonController(
               isGrounded = true;
             }
           } else {
-            playerPos.y = THREE.MathUtils.damp(playerPos.y, targetEyeY, 14, dt);
+            // If player walks off an obstacle edge (bench, drum, etc.) into air:
+            if (playerPos.y > targetEyeY + 0.14) {
+              isGrounded = false;
+              velY = -1.2;
+            } else {
+              playerPos.y = THREE.MathUtils.damp(playerPos.y, targetEyeY, 14, dt);
+            }
           }
 
           const speed = Math.hypot(velX, velZ);

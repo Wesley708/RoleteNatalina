@@ -2044,73 +2044,224 @@ export function createCampfireBrazier(
 ): THREE.Group {
   const group = new THREE.Group();
 
-  // Ring of 8 hearth stones grounded at y = 0
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2;
-    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 1), mats.castIron);
-    stone.scale.set(1.15, 0.72, 0.95);
-    stone.position.set(Math.cos(ang) * 0.62, 0.11, Math.sin(ang) * 0.62);
-    stone.rotation.y = ang;
+  // 1. Natural Stone Hearth Ring (12 varied river boulders with granite & shale tones)
+  const stoneMatA = mats.antlerBone; // warm granite/sandstone
+  const stoneMatB = mats.darkCoal;   // dark slate/basalt
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    const rad = 0.66 + ((i * 3) % 5) * 0.028;
+    const stoneGeo = new THREE.DodecahedronGeometry(0.20 + (i % 3) * 0.03, 1);
+    const stone = new THREE.Mesh(stoneGeo, i % 3 === 0 ? stoneMatB : stoneMatA);
+    const scaleY = 0.68 + (i % 4) * 0.06;
+    const scaleXZ = 0.95 + ((i * 2) % 3) * 0.14;
+    stone.scale.set(scaleXZ, scaleY, scaleXZ);
+    stone.position.set(Math.cos(ang) * rad, 0.12, Math.sin(ang) * rad);
+    stone.rotation.set((i * 0.4) % 0.5, ang + 0.3, (i * 0.6) % 0.4);
     stone.castShadow = true;
     group.add(stone);
 
+    // Natural snow pillows nestled on alternating boulders
     if (i % 2 === 0) {
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), mats.snow);
-      cap.scale.set(1.2, 0.4, 1.0);
-      cap.position.set(Math.cos(ang) * 0.62, 0.23, Math.sin(ang) * 0.62);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), mats.snow);
+      cap.scale.set(1.2, 0.42, 1.05);
+      cap.position.set(Math.cos(ang) * (rad + 0.04), 0.22, Math.sin(ang) * (rad + 0.04));
       group.add(cap);
     }
   }
 
-  // Glowing ember bed + stacked logs + warm stylized flames
-  const embers = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.1, 20), mats.lampGlass);
-  embers.position.y = 0.06;
-  group.add(embers);
+  // 2. Multi-tier glowing ember bed & ash
+  const ashBed = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.08, 16), mats.darkCoal);
+  ashBed.position.y = 0.04;
+  group.add(ashBed);
 
-  for (let i = 0; i < 4; i++) {
-    const ang = (i / 4) * Math.PI + 0.3;
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 0.78, 14), mats.bark);
-    log.position.set(Math.cos(ang) * 0.08, 0.16, Math.sin(ang) * 0.08);
-    log.rotation.z = Math.PI / 2 - 0.32;
-    log.rotation.y = ang;
-    group.add(log);
+  const glowingEmbers = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.12, 16), mats.lampGlass);
+  glowingEmbers.position.y = 0.08;
+  group.add(glowingEmbers);
+
+  // Scattered glowing hot coals nestled inside
+  for (let c = 0; c < 8; c++) {
+    const cAng = (c / 8) * Math.PI * 2 + 0.25;
+    const cRad = 0.14 + (c % 3) * 0.08;
+    const coal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.065, 0), mats.goldStar);
+    coal.position.set(Math.cos(cAng) * cRad, 0.11, Math.sin(cAng) * cRad);
+    group.add(coal);
   }
 
-  const flameMat = mats.goldStar;
-  for (const [fx, fy, fz, fh, fr] of [
-    [0, 0.38, 0, 0.52, 0.16],
-    [-0.1, 0.3, 0.08, 0.36, 0.1],
-    [0.11, 0.31, -0.06, 0.34, 0.095],
-  ]) {
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(fr, fh, 14), flameMat);
-    flame.position.set(fx, fy, fz);
-    group.add(flame);
+  // 3. Conical criss-cross firewood stack (6 authentic birch/pine logs + cut end rings)
+  const logGeo = new THREE.CylinderGeometry(0.075, 0.09, 0.86, 12);
+  const endRingGeo = new THREE.CircleGeometry(0.088, 12);
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + 0.22;
+    const logGroup = new THREE.Group();
+    logGroup.position.set(Math.cos(ang) * 0.12, 0.18, Math.sin(ang) * 0.12);
+    logGroup.rotation.y = ang;
+    logGroup.rotation.z = Math.PI / 2 - 0.42;
+
+    const logBody = new THREE.Mesh(logGeo, mats.bark);
+    logBody.castShadow = true;
+    logGroup.add(logBody);
+
+    // End cap with wood growth rings facing outward
+    const endRing = new THREE.Mesh(endRingGeo, mats.stumpTop);
+    endRing.position.y = -0.431;
+    endRing.rotation.x = Math.PI / 2;
+    logGroup.add(endRing);
+
+    // Charred blackened wood tip meeting near center
+    const charTip = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.082, 0.26, 12), mats.darkCoal);
+    charTip.position.y = 0.31;
+    logGroup.add(charTip);
+
+    group.add(logGroup);
   }
 
-  // 3 Log Stools arranged around the fire
+  // Small kindling sticks crossing underneath
+  for (let k = 0; k < 4; k++) {
+    const kang = (k / 4) * Math.PI + 0.4;
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.52, 8), mats.walnut);
+    stick.position.set(Math.cos(kang) * 0.06, 0.10, Math.sin(kang) * 0.06);
+    stick.rotation.y = kang;
+    stick.rotation.z = Math.PI / 2;
+    group.add(stick);
+  }
+
+  // 4. Layered animated flames (core gold + outer festive red/amber)
+  const flameGroup = new THREE.Group();
+  flameGroup.position.set(0, 0.28, 0);
+  group.add(flameGroup);
+
+  const flameMeshes: THREE.Mesh[] = [];
+  const flameSpecs: Array<{ x: number; y: number; z: number; r: number; h: number; mat: THREE.Material }> = [
+    { x: 0, y: 0.22, z: 0, r: 0.18, h: 0.54, mat: mats.goldStar },
+    { x: -0.08, y: 0.14, z: 0.07, r: 0.13, h: 0.42, mat: mats.lampGlass },
+    { x: 0.09, y: 0.15, z: -0.06, r: 0.12, h: 0.40, mat: mats.festiveRed },
+    { x: 0.05, y: 0.18, z: 0.08, r: 0.10, h: 0.36, mat: mats.goldStar },
+    { x: -0.06, y: 0.16, z: -0.07, r: 0.11, h: 0.38, mat: mats.lampGlass },
+  ];
+
+  for (const spec of flameSpecs) {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(spec.r, spec.h, 10), spec.mat);
+    flame.position.set(spec.x, spec.y, spec.z);
+    flameGroup.add(flame);
+    flameMeshes.push(flame);
+  }
+
+  // 5. Rustic Wrought Iron Cooking Tripod & Hanging Copper/Iron Kettle
+  const tripodGroup = new THREE.Group();
+  group.add(tripodGroup);
+
+  const tripodLegGeo = new THREE.CylinderGeometry(0.018, 0.024, 1.76, 8);
+  for (let t = 0; t < 3; t++) {
+    const tang = (t / 3) * Math.PI * 2 + 0.52;
+    const leg = new THREE.Mesh(tripodLegGeo, mats.castIron);
+    leg.position.set(Math.cos(tang) * 0.48, 0.84, Math.sin(tang) * 0.48);
+    leg.rotation.y = tang;
+    leg.rotation.z = 0.31;
+    leg.castShadow = true;
+    tripodGroup.add(leg);
+  }
+
+  // Top forged ring joining the tripod
+  const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 6, 12), mats.castIron);
+  topRing.position.set(0, 1.62, 0);
+  topRing.rotation.x = Math.PI / 2;
+  tripodGroup.add(topRing);
+
+  // Hanging chain & S-hook
+  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.52, 6), mats.castIron);
+  chain.position.set(0, 1.34, 0);
+  tripodGroup.add(chain);
+
+  // Traditional campfire kettle (cauldron body + brass rim + arched bail handle)
+  const kettleGroup = new THREE.Group();
+  kettleGroup.position.set(0, 0.98, 0);
+  tripodGroup.add(kettleGroup);
+
+  const kettleBody = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), mats.castIron);
+  kettleBody.scale.set(1.1, 0.92, 1.1);
+  kettleGroup.add(kettleBody);
+
+  const kettleRim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 8, 16), mats.brass);
+  kettleRim.position.y = 0.12;
+  kettleRim.rotation.x = Math.PI / 2;
+  kettleGroup.add(kettleRim);
+
+  const kettleLid = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.05, 12), mats.castIron);
+  kettleLid.position.y = 0.15;
+  kettleGroup.add(kettleLid);
+
+  const kettleHandle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.14, 0.012, 6, 12, Math.PI),
+    mats.castIron
+  );
+  kettleHandle.position.y = 0.12;
+  kettleGroup.add(kettleHandle);
+
+  // Forged iron fire poker leaning against a stone
+  const poker = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.12, 8), mats.castIron);
+  poker.position.set(0.68, 0.44, 0.32);
+  poker.rotation.z = -0.48;
+  poker.rotation.y = 0.35;
+  group.add(poker);
+
+  // 6. 3 Alpine Log Stools arranged around the fire (matching exact interactive coords)
   for (let s = 0; s < 3; s++) {
     const ang = s * 2.1 + 0.4;
     const dist = 1.48;
     const stool = new THREE.Group();
     stool.position.set(Math.cos(ang) * dist, 0, Math.sin(ang) * dist);
+    stool.rotation.y = ang + Math.PI;
     group.add(stool);
 
-    const logBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.42, 18), mats.bark);
+    // Flared bark stump body
+    const logBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.42, 16), mats.bark);
     logBody.position.y = 0.21;
     logBody.castShadow = true;
     stool.add(logBody);
 
-    const top = new THREE.Mesh(new THREE.CircleGeometry(0.24, 18), mats.stumpTop);
+    // Carved wood top with tree-rings
+    const top = new THREE.Mesh(new THREE.CircleGeometry(0.24, 16), mats.stumpTop);
     top.rotation.x = -Math.PI / 2;
     top.position.y = 0.422;
     stool.add(top);
+
+    // On stool 0: Cozy folded festive red camp blanket / seat cushion
+    if (s === 0) {
+      const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.038, 0.34), mats.festiveRed);
+      blanket.position.set(0, 0.44, 0);
+      stool.add(blanket);
+    }
+
+    // Gentle snow dusting along the base of the stump
+    const baseSnow = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.036, 6, 12), mats.snow);
+    baseSnow.position.y = 0.03;
+    baseSnow.rotation.x = Math.PI / 2;
+    stool.add(baseSnow);
   }
 
+  // 7. Firelight with warm flickering point light
+  let fireLight: THREE.PointLight | null = null;
   if (withPointLight) {
-    const fireLight = new THREE.PointLight(0xff9b42, 4.4, 8.8, 2);
+    fireLight = new THREE.PointLight(0xff9436, 4.4, 9.2, 2);
     fireLight.position.set(0, 0.85, 0);
     group.add(fireLight);
   }
+
+  // Real-time gentle flame dance update hook (extremely lightweight)
+  (group as any).update = (time: number) => {
+    const baseFlicker = Math.sin(time * 9.5) * 0.5 + Math.cos(time * 14.2) * 0.5;
+    if (fireLight) {
+      fireLight.intensity = 4.2 + baseFlicker * 0.75;
+    }
+    for (let i = 0; i < flameMeshes.length; i++) {
+      const fm = flameMeshes[i];
+      const ph = time * 8.0 + i * 1.35;
+      const scaleY = 1.0 + Math.sin(ph) * 0.12 + Math.cos(ph * 1.7) * 0.08;
+      const scaleXZ = 1.0 - (scaleY - 1.0) * 0.5;
+      fm.scale.set(scaleXZ, scaleY, scaleXZ);
+      fm.rotation.y = time * 1.5 + i * 0.9;
+    }
+  };
 
   return group;
 }
@@ -2181,44 +2332,140 @@ export function createGiftWagon(mats: SharedSceneMaterials): THREE.Group {
 export function createFestiveBench(mats: SharedSceneMaterials): THREE.Group {
   const group = new THREE.Group();
 
-  // Cast iron side frames (grounded at y = 0)
-  for (const sx of [-0.72, 0.72]) {
-    const legF = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.045, 0.48, 12), mats.castIron);
-    legF.position.set(sx, 0.24, 0.22);
+  // Cast iron stanchions: Left, Right and Center support arch
+  for (const sx of [-0.74, 0, 0.74]) {
+    const isCenter = sx === 0;
+
+    // Front leg: graceful cabriole curve with grounded foot pad
+    const legF = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.046, 0.46, 10), mats.castIron);
+    legF.position.set(sx, 0.23, 0.22);
+    legF.rotation.x = 0.08;
     group.add(legF);
 
-    const legB = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.045, 0.92, 12), mats.castIron);
-    legB.position.set(sx, 0.46, -0.22);
-    legB.rotation.x = -0.14;
+    const footF = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.024, 10), mats.castIron);
+    footF.position.set(sx, 0.012, 0.236);
+    group.add(footF);
+
+    // Rear leg: flared splayed back leg extending continuously into backrest upright
+    const legB = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.48, 10), mats.castIron);
+    legB.position.set(sx, 0.23, -0.22);
+    legB.rotation.x = -0.16;
     group.add(legB);
 
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.52), mats.castIron);
-    arm.position.set(sx, 0.64, 0);
-    group.add(arm);
+    const footB = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.024, 10), mats.castIron);
+    footB.position.set(sx, 0.012, -0.256);
+    group.add(footB);
+
+    // Backrest upright frame
+    const upright = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.54, 10), mats.castIron);
+    upright.position.set(sx, 0.69, -0.245);
+    upright.rotation.x = -0.14;
+    group.add(upright);
+
+    // Decorative top acorn / ball finial
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), mats.brass);
+    finial.position.set(sx, 0.94, -0.285);
+    group.add(finial);
+
+    // Armrests (outer stanchions only)
+    if (!isCenter) {
+      // Horizontal molded arm bar
+      const armBar = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.042, 0.46), mats.castIron);
+      armBar.position.set(sx, 0.63, 0.01);
+      group.add(armBar);
+
+      // Graceful scrolled front curl
+      const armScroll = new THREE.Mesh(
+        new THREE.TorusGeometry(0.052, 0.022, 8, 12, Math.PI * 1.3),
+        mats.castIron
+      );
+      armScroll.rotation.y = Math.PI / 2;
+      armScroll.rotation.x = Math.PI * 0.15;
+      armScroll.position.set(sx, 0.61, 0.23);
+      group.add(armScroll);
+
+      // Ornamental curved S-bracket under armrest
+      const bracket = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), mats.castIron);
+      bracket.position.set(sx, 0.54, 0.14);
+      bracket.rotation.x = 0.68;
+      group.add(bracket);
+
+      // Armrest snow dusting
+      const armSnow = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.024, 0.32), mats.snow);
+      armSnow.position.set(sx, 0.655, 0.01);
+      group.add(armSnow);
+    }
+
+    // Under-seat horizontal support beam connecting front & rear leg
+    const seatBeam = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.042, 0.44), mats.castIron);
+    seatBeam.position.set(sx, 0.435, 0);
+    group.add(seatBeam);
+
+    // Decorative under-seat iron rosette / circle bracket
+    const rosette = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.014, 6, 12), mats.castIron);
+    rosette.position.set(sx, 0.34, 0);
+    rosette.rotation.y = Math.PI / 2;
+    group.add(rosette);
   }
 
-  // Slatted wooden seat & backrest
-  for (const sz of [-0.14, 0.02, 0.18]) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.05, 0.12), mats.walnut);
-    slat.position.set(0, 0.46, sz);
+  // Under-seat longitudinal iron tie rod
+  const tieRod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.48, 8), mats.castIron);
+  tieRod.rotation.z = Math.PI / 2;
+  tieRod.position.set(0, 0.26, 0);
+  group.add(tieRod);
+
+  // 5 Ergonomically contoured wooden seat slats
+  const seatSlatZ = [-0.16, -0.075, 0.01, 0.095, 0.18];
+  const seatSlatY = [0.46, 0.452, 0.45, 0.455, 0.465];
+  for (let i = 0; i < 5; i++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.034, 0.072), mats.walnut);
+    slat.position.set(0, seatSlatY[i], seatSlatZ[i]);
     slat.castShadow = true;
     group.add(slat);
+
+    // Brass carriage bolts at each iron junction
+    for (const bx of [-0.74, 0, 0.74]) {
+      const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), mats.brass);
+      bolt.position.set(bx, seatSlatY[i] + 0.018, seatSlatZ[i]);
+      group.add(bolt);
+    }
   }
-  for (const [sy, sz] of [
-    [0.68, -0.24],
-    [0.84, -0.27],
-  ]) {
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.12, 0.05), mats.walnut);
-    back.position.set(0, sy, sz);
+
+  // 4 Contoured reclined wooden backrest slats + Sculpted top crest rail
+  const backSlatH = [0.58, 0.68, 0.78, 0.88];
+  const backSlatZ = [-0.21, -0.235, -0.26, -0.285];
+  for (let i = 0; i < 4; i++) {
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.082, 0.034), mats.walnut);
+    back.position.set(0, backSlatH[i], backSlatZ[i]);
     back.rotation.x = -0.14;
     back.castShadow = true;
     group.add(back);
+
+    for (const bx of [-0.74, 0, 0.74]) {
+      const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), mats.brass);
+      bolt.position.set(bx, backSlatH[i] + 0.005, backSlatZ[i] + 0.018);
+      group.add(bolt);
+    }
   }
 
-  // Fresh snow resting along backrest top & seat edge
-  const snowTop = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.07, 0.12), mats.snow);
-  snowTop.position.set(0, 0.92, -0.28);
-  group.add(snowTop);
+  // Sculpted top crest rail cap along the backrest
+  const crestRail = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.046, 0.054), mats.walnut);
+  crestRail.position.set(0, 0.935, -0.29);
+  crestRail.rotation.x = -0.14;
+  crestRail.castShadow = true;
+  group.add(crestRail);
+
+  // Soft, pillowy snow mounds resting naturally on the crest rail
+  for (const [nx, nw, nh, nd] of [
+    [-0.52, 0.44, 0.052, 0.082],
+    [0.0, 0.58, 0.065, 0.094],
+    [0.54, 0.42, 0.054, 0.086],
+  ]) {
+    const snowCap = new THREE.Mesh(new THREE.BoxGeometry(nw, nh, nd), mats.snow);
+    snowCap.position.set(nx, 0.965, -0.295);
+    snowCap.rotation.x = -0.14;
+    group.add(snowCap);
+  }
 
   return group;
 }

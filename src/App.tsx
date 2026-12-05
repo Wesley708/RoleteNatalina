@@ -1310,7 +1310,13 @@ export default function App() {
   const [winner, setWinner] = useState<WheelSlice | null>(null);
   const [cameraMode, setCameraMode] = useState<RoletaCameraMode>('outside');
   const [qualityMode, setQualityMode] = useState<RoletaQualityMode>(() => recommendedQuality);
-  const [showFpsMeter, setShowFpsMeter] = useState(true);
+  const [showFpsMeter, setShowFpsMeter] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('roleta_show_fps_meter');
+      if (saved !== null) return saved === 'true';
+    } catch {}
+    return false;
+  });
   const [fps, setFps] = useState(60);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1.0);
@@ -1515,6 +1521,13 @@ export default function App() {
       roletaAudio.setMuted(false);
       roletaAudio.unlock();
     }
+  }, []);
+
+  const handleToggleFpsMeter = useCallback((val: boolean) => {
+    setShowFpsMeter(val);
+    try {
+      localStorage.setItem('roleta_show_fps_meter', String(val));
+    } catch {}
   }, []);
 
   const handleToggleMusic = useCallback((muteState?: boolean) => {
@@ -2878,7 +2891,7 @@ export default function App() {
         onChangeQualityMode={setQualityMode}
         showFpsMeter={showFpsMeter}
         currentFps={fps}
-        onToggleFpsMeter={setShowFpsMeter}
+        onToggleFpsMeter={handleToggleFpsMeter}
         volume={volume}
         muted={muted}
         onChangeVolume={handleChangeVolume}
