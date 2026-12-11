@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowUp, Check } from 'lucide-react';
+import { ArrowDown, ArrowUp, Box, Check, Feather } from 'lucide-react';
 import {
   detectHardwareCapabilities,
   FESTIVE_HAND_ITEMS,
@@ -304,21 +304,25 @@ function HeirloomShakeGlobeIcon({
 
 function HeirloomAudioIcon({
   muted,
+  volume = 1,
   className = '',
 }: {
   muted: boolean;
+  volume?: number;
   className?: string;
 }) {
   const uid = useId().replace(/:/g, '');
   const hornId = `sg-horn-${uid}`;
+  const isSilent = muted || volume <= 0.001;
+  const showOuterWave = !isSilent && volume > 0.45;
 
   return (
     <svg viewBox="0 0 28 28" fill="none" aria-hidden="true" className={className}>
       <defs>
         <linearGradient id={hornId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={muted ? '#fecdd3' : '#fef3c7'} />
-          <stop offset="60%" stopColor={muted ? '#fda4af' : '#fcd34d'} />
-          <stop offset="100%" stopColor={muted ? '#9f1239' : '#b45309'} />
+          <stop offset="0%" stopColor={isSilent ? '#fecdd3' : '#fef3c7'} />
+          <stop offset="60%" stopColor={isSilent ? '#fda4af' : '#fcd34d'} />
+          <stop offset="100%" stopColor={isSilent ? '#9f1239' : '#b45309'} />
         </linearGradient>
       </defs>
 
@@ -326,14 +330,14 @@ function HeirloomAudioIcon({
       <path
         d="M 5.2 11.2 H 8.8 L 14.2 6.8 V 21.2 L 8.8 16.8 H 5.2 C 4.4 16.8 3.9 16.3 3.9 15.5 V 12.5 C 3.9 11.7 4.4 11.2 5.2 11.2 Z"
         fill={`url(#${hornId})`}
-        fillOpacity={muted ? 0.72 : 0.92}
-        stroke={muted ? '#ffe4e6' : '#fffbeb'}
+        fillOpacity={isSilent ? 0.72 : 0.92}
+        stroke={isSilent ? '#ffe4e6' : '#fffbeb'}
         strokeOpacity="0.65"
         strokeWidth="0.9"
         strokeLinejoin="round"
       />
 
-      {muted ? (
+      {isSilent ? (
         <>
           {/* Unmistakable crossed silence bar */}
           <path
@@ -354,7 +358,7 @@ function HeirloomAudioIcon({
           <path
             d="M 20.6 7.5 C 23.6 10.7 23.6 17.3 20.6 20.5"
             stroke="#fcd34d"
-            strokeOpacity="0.82"
+            strokeOpacity={showOuterWave ? 0.85 : 0.22}
             strokeWidth="1.9"
             strokeLinecap="round"
           />
@@ -1299,7 +1303,13 @@ function VillageItemSvgGlyph({
   );
 }
 
-export default function App() {
+const SHOW_MODELS_STUDIO_LINKS = false;
+
+export default function App({
+  onNavigateToModels,
+}: {
+  onNavigateToModels?: () => void;
+} = {}) {
   const appRootRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<RoletaViewportHandle | null>(null);
 
@@ -1321,6 +1331,12 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1.0);
   const [musicMuted, setMusicMuted] = useState(false);
+  const [isVolumeHovered, setIsVolumeHovered] = useState(false);
+  const [volumeScrollHudOpen, setVolumeScrollHudOpen] = useState(false);
+  const volumeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const volumeScrollTimerRef = useRef<number | null>(null);
+  const effectiveVolumeRef = useRef(1.0);
+  effectiveVolumeRef.current = muted ? 0 : volume;
   const [lookSensitivity, setLookSensitivity] = useState(1.0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('premios');
@@ -1348,6 +1364,7 @@ export default function App() {
     isSitting: false,
     aimedCampfire: false,
     isWarming: false,
+    isFlying: false,
     telescopeActive: false,
     telescopeYawNorm: 0,
     telescopePitchNorm: 0,
@@ -1510,7 +1527,7 @@ export default function App() {
   }, [volume]);
 
   const handleChangeVolume = useCallback((nextVolume: number) => {
-    const clamped = Math.max(0, Math.min(1, nextVolume));
+    const clamped = Math.round(Math.max(0, Math.min(1, nextVolume)) * 100) / 100;
     setVolume(clamped);
     roletaAudio.setMasterVolume(clamped);
     if (clamped <= 0.001) {
@@ -1521,6 +1538,53 @@ export default function App() {
       roletaAudio.setMuted(false);
       roletaAudio.unlock();
     }
+  }, []);
+
+  const handleChangeVolumeRef = useRef(handleChangeVolume);
+  handleChangeVolumeRef.current = handleChangeVolume;
+
+  useEffect(() => {
+    const btn = volumeButtonRef.current;
+    if (!btn) return;
+
+    const onVolumeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rawDelta = Math.abs(e.deltaY) >= 0.01 ? e.deltaY : -e.deltaX;
+      if (Math.abs(rawDelta) < 0.01) return;
+
+      const step = 0.05;
+      const dir = rawDelta < 0 ? 1 : -1;
+      const next = Math.round(
+        Math.max(0, Math.min(1, effectiveVolumeRef.current + dir * step)) * 100
+      ) / 100;
+
+      effectiveVolumeRef.current = next;
+      handleChangeVolumeRef.current(next);
+
+      setVolumeScrollHudOpen(true);
+      if (volumeScrollTimerRef.current !== null) {
+        window.clearTimeout(volumeScrollTimerRef.current);
+      }
+      volumeScrollTimerRef.current = window.setTimeout(() => {
+        setVolumeScrollHudOpen(false);
+        volumeScrollTimerRef.current = null;
+      }, 950);
+    };
+
+    btn.addEventListener('wheel', onVolumeWheel, { passive: false });
+    return () => {
+      btn.removeEventListener('wheel', onVolumeWheel);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (volumeScrollTimerRef.current !== null) {
+        window.clearTimeout(volumeScrollTimerRef.current);
+      }
+    };
   }, []);
 
   const handleToggleFpsMeter = useCallback((val: boolean) => {
@@ -1786,6 +1850,7 @@ export default function App() {
         qualityMode={qualityMode}
         lookSensitivity={lookSensitivity}
         uiBlocked={settingsOpen || isPortrait}
+        reindeerModelStyle="procedural"
         onSpinStart={handleSpinStart}
         onSpinComplete={handleSpinComplete}
         onHubClick={() => {
@@ -1877,17 +1942,53 @@ export default function App() {
                     e.preventDefault();
                     e.stopPropagation();
                     roletaAudio.unlock();
-                    viewportRef.current?.triggerFirstPersonJump();
+                    viewportRef.current?.setFirstPersonKey('Space', true);
                   }}
-                  className={`pointer-events-auto absolute flex items-center justify-center rounded-full border border-white/40 bg-[#091821]/75 text-amber-100 shadow-lg active:scale-95 active:border-amber-300 active:bg-[#7c1616]/90 transition-transform touch-none ${
+                  onPointerUp={(e) => {
+                    e.preventDefault();
+                    viewportRef.current?.setFirstPersonKey('Space', false);
+                  }}
+                  onPointerCancel={() => viewportRef.current?.setFirstPersonKey('Space', false)}
+                  onLostPointerCapture={() => viewportRef.current?.setFirstPersonKey('Space', false)}
+                  className={`pointer-events-auto absolute flex items-center justify-center rounded-full border transition-all active:scale-95 touch-none ${
+                    reindeerPrompt.isFlying
+                      ? 'border-sky-300/85 bg-[#0b2538]/85 text-sky-200 shadow-[0_0_18px_rgba(56,189,248,0.45)] active:bg-sky-600/80'
+                      : 'border-white/40 bg-[#091821]/75 text-amber-100 shadow-lg active:border-amber-300 active:bg-[#7c1616]/90'
+                  } ${
                     isCompactHeight
                       ? '-top-[44px] -left-[94px] h-[87px] w-[87px]'
                       : '-top-[52px] -left-[108px] h-[102px] w-[102px]'
                   }`}
-                  aria-label="Pular"
+                  aria-label="Pular ou Subir"
                 >
                   <ArrowUp className={isCompactHeight ? 'h-[36px] w-[36px]' : 'h-[43px] w-[43px]'} />
                 </button>
+
+                {reindeerPrompt.isFlying && (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      roletaAudio.unlock();
+                      viewportRef.current?.setFirstPersonKey('KeyX', true);
+                    }}
+                    onPointerUp={(e) => {
+                      e.preventDefault();
+                      viewportRef.current?.setFirstPersonKey('KeyX', false);
+                    }}
+                    onPointerCancel={() => viewportRef.current?.setFirstPersonKey('KeyX', false)}
+                    onLostPointerCapture={() => viewportRef.current?.setFirstPersonKey('KeyX', false)}
+                    className={`pointer-events-auto absolute flex items-center justify-center rounded-full border border-sky-300/75 bg-[#0b2538]/85 text-sky-200 shadow-[0_0_14px_rgba(56,189,248,0.35)] active:scale-95 active:bg-sky-600/80 transition-transform touch-none ${
+                      isCompactHeight
+                        ? 'top-[24px] -left-[156px] h-[54px] w-[54px]'
+                        : 'top-[28px] -left-[180px] h-[62px] w-[62px]'
+                    }`}
+                    aria-label="Descer no voo"
+                  >
+                    <ArrowDown className={isCompactHeight ? 'h-[24px] w-[24px]' : 'h-[28px] w-[28px]'} />
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -2348,6 +2449,26 @@ export default function App() {
         );
       })()}
 
+      {/* Desktop Flight Hover Visual Indicator (Zero text) */}
+      {!isMobile &&
+        cameraMode === 'firstPerson' &&
+        !isDomeTransitioning &&
+        !settingsOpen &&
+        !winner &&
+        !reindeerPrompt.telescopeActive &&
+        !reindeerPrompt.visualToast &&
+        !reindeerPrompt.isWarming &&
+        !reindeerPrompt.isSitting &&
+        reindeerPrompt.isFlying && (
+          <div className="pointer-events-none fixed inset-x-0 z-20 flex justify-center px-4 bottom-6">
+            <div className="flex items-center gap-1.5 rounded-full border border-sky-300/45 bg-[#070f16]/90 px-3 py-1.5 shadow-[0_6px_20px_rgba(2,132,199,0.28)]">
+              <Feather className="h-4 w-4 text-sky-300" />
+              <ArrowUp className="h-3.5 w-3.5 text-sky-200/80" />
+              <ArrowDown className="h-3.5 w-3.5 text-sky-200/80" />
+            </div>
+          </div>
+        )}
+
       {/* Desktop Seated / Hearth-Warming Visual Exit Cue (Zero text) */}
       {!isMobile &&
         cameraMode === 'firstPerson' &&
@@ -2730,54 +2851,91 @@ export default function App() {
             }`}
           />
 
-          {/* Mute / Unmute Audio (M) */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleToggleMute();
-            }}
-            aria-label={muted ? 'Ativar áudio (M)' : 'Silenciar áudio (M)'}
-            className={`group relative rounded-full p-[1.5px] shadow-[0_5px_14px_rgba(0,0,0,0.52)] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[1px] active:translate-y-[1px] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-amber-300 cursor-pointer ${
-              isMobile ? 'h-[36px] w-[36px]' : 'h-[45px] w-[45px]'
-            } ${
-              muted
-                ? 'bg-gradient-to-b from-rose-300/75 via-rose-500/45 to-rose-950/80'
-                : 'bg-gradient-to-b from-[#fde68a]/75 via-[#b45309]/55 to-[#451a03]/85 hover:from-[#fef08a] hover:via-[#d97706]/75'
-            }`}
-          >
-            <span
-              className={`relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-black/40 ${
+          {/* Mute / Unmute Audio (M) + Scroll Wheel Volume */}
+          <div className="relative flex items-center">
+            <button
+              ref={volumeButtonRef}
+              type="button"
+              onPointerEnter={(e) => {
+                if (e.pointerType !== 'touch') setIsVolumeHovered(true);
+              }}
+              onPointerLeave={() => setIsVolumeHovered(false)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleToggleMute();
+              }}
+              aria-label={
                 muted
-                  ? 'bg-gradient-to-b from-[#45151d] via-[#2b0c11] to-[#170609] shadow-[inset_0_2px_4px_rgba(251,113,133,0.18),inset_0_-3px_7px_rgba(0,0,0,0.55)]'
-                  : 'bg-gradient-to-b from-[#163445] via-[#0c212e] to-[#06131b] shadow-[inset_0_2px_4px_rgba(255,255,255,0.14),inset_0_-3px_7px_rgba(0,0,0,0.55)]'
+                  ? 'Ativar áudio (M) — role o mouse para ajustar o volume'
+                  : `Volume em ${Math.round(volume * 100)}% (M) — clique para silenciar ou role o mouse para ajustar`
+              }
+              className={`group relative rounded-full p-[1.5px] shadow-[0_5px_14px_rgba(0,0,0,0.52)] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[1px] active:translate-y-[1px] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-amber-300 cursor-pointer ${
+                isMobile ? 'h-[36px] w-[36px]' : 'h-[45px] w-[45px]'
+              } ${
+                muted
+                  ? 'bg-gradient-to-b from-rose-300/75 via-rose-500/45 to-rose-950/80'
+                  : 'bg-gradient-to-b from-[#fde68a]/75 via-[#b45309]/55 to-[#451a03]/85 hover:from-[#fef08a] hover:via-[#d97706]/75'
               }`}
             >
               <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-1.5 top-0.5 h-[40%] rounded-full bg-gradient-to-b from-white/18 to-transparent"
-              />
-              <HeirloomAudioIcon
-                muted={muted}
-                className={`relative z-[1] drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] ${
-                  isMobile ? 'h-[19px] w-[19px]' : 'h-[23px] w-[23px]'
+                className={`relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-black/40 ${
+                  muted
+                    ? 'bg-gradient-to-b from-[#45151d] via-[#2b0c11] to-[#170609] shadow-[inset_0_2px_4px_rgba(251,113,133,0.18),inset_0_-3px_7px_rgba(0,0,0,0.55)]'
+                    : 'bg-gradient-to-b from-[#163445] via-[#0c212e] to-[#06131b] shadow-[inset_0_2px_4px_rgba(255,255,255,0.14),inset_0_-3px_7px_rgba(0,0,0,0.55)]'
                 }`}
-              />
-            </span>
-            <kbd
-              className={`pointer-events-none absolute left-1/2 -translate-x-1/2 inline-flex items-center justify-center rounded-[5px] border font-mono font-bold leading-none shadow-[0_2px_5px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.2)] ${
-                isMobile
-                  ? '-bottom-[5px] h-[13px] min-w-[16px] px-1 text-[8.5px]'
-                  : '-bottom-[6px] h-[15px] min-w-[19px] px-1.5 text-[9.5px]'
-              } ${
-                muted
-                  ? 'border-rose-300/55 bg-gradient-to-b from-[#45141c] to-[#1e070b] text-rose-100'
-                  : 'border-amber-300/55 bg-gradient-to-b from-[#332210] via-[#1c1207] to-[#100a03] text-amber-100'
-              }`}
-            >
-              M
-            </kbd>
-          </button>
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-1.5 top-0.5 h-[40%] rounded-full bg-gradient-to-b from-white/18 to-transparent"
+                />
+                <HeirloomAudioIcon
+                  muted={muted}
+                  volume={volume}
+                  className={`relative z-[1] drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] ${
+                    isMobile ? 'h-[19px] w-[19px]' : 'h-[23px] w-[23px]'
+                  }`}
+                />
+              </span>
+              <kbd
+                className={`pointer-events-none absolute left-1/2 -translate-x-1/2 inline-flex items-center justify-center rounded-[5px] border font-mono font-bold leading-none shadow-[0_2px_5px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.2)] ${
+                  isMobile
+                    ? '-bottom-[5px] h-[13px] min-w-[16px] px-1 text-[8.5px]'
+                    : '-bottom-[6px] h-[15px] min-w-[19px] px-1.5 text-[9.5px]'
+                } ${
+                  muted
+                    ? 'border-rose-300/55 bg-gradient-to-b from-[#45141c] to-[#1e070b] text-rose-100'
+                    : 'border-amber-300/55 bg-gradient-to-b from-[#332210] via-[#1c1207] to-[#100a03] text-amber-100'
+                }`}
+              >
+                M
+              </kbd>
+            </button>
+
+            {(isVolumeHovered || volumeScrollHudOpen) && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1/2 top-full z-20 mt-3 -translate-x-1/2 flex items-center gap-2 rounded-full border border-amber-300/45 bg-gradient-to-b from-[#23150c]/96 via-[#101e28]/96 to-[#070f16]/98 px-2.5 py-1.5 shadow-[0_10px_24px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(254,240,138,0.25)] whitespace-nowrap"
+              >
+                <div className="h-1.5 w-14 overflow-hidden rounded-full bg-black/55 ring-1 ring-amber-200/20">
+                  <div
+                    className={`h-full rounded-full transition-all duration-75 ${
+                      muted || volume <= 0.001
+                        ? 'bg-rose-400/80'
+                        : 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-200'
+                    }`}
+                    style={{ width: `${muted ? 0 : Math.round(volume * 100)}%` }}
+                  />
+                </div>
+                <span
+                  className={`min-w-[2.2rem] text-right font-mono text-[11px] font-bold tabular-nums leading-none ${
+                    muted || volume <= 0.001 ? 'text-rose-200' : 'text-amber-100'
+                  }`}
+                >
+                  {muted ? '0%' : `${Math.round(volume * 100)}%`}
+                </span>
+              </div>
+            )}
+          </div>
 
           {/* Toggle Fullscreen (E) */}
           <button
@@ -2871,6 +3029,46 @@ export default function App() {
               C
             </kbd>
           </button>
+
+          {SHOW_MODELS_STUDIO_LINKS && onNavigateToModels && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                roletaAudio.playUiClick();
+                if (document.pointerLockElement) {
+                  document.exitPointerLock?.();
+                }
+                onNavigateToModels();
+              }}
+              aria-label="Abrir Estúdio de Modelos (/modelos)"
+              title="Testar Modelos 3D (/modelos)"
+              className={`group relative rounded-full p-[1.5px] shadow-[0_5px_14px_rgba(0,0,0,0.52)] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[1px] active:translate-y-[1px] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-amber-300 cursor-pointer bg-gradient-to-b from-[#fde68a]/75 via-[#b45309]/55 to-[#451a03]/85 hover:from-[#fef08a] hover:via-[#d97706]/75 ${
+                isMobile ? 'h-[36px] w-[36px]' : 'h-[45px] w-[45px]'
+              }`}
+            >
+              <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-black/40 bg-gradient-to-b from-[#163445] via-[#0c212e] to-[#06131b] shadow-[inset_0_2px_4px_rgba(255,255,255,0.14),inset_0_-3px_7px_rgba(0,0,0,0.55)]">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-1.5 top-0.5 h-[40%] rounded-full bg-gradient-to-b from-white/18 to-transparent"
+                />
+                <Box
+                  className={`relative z-[1] text-amber-200 drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] ${
+                    isMobile ? 'h-[17px] w-[17px]' : 'h-[20px] w-[20px]'
+                  }`}
+                />
+              </span>
+              <kbd
+                className={`pointer-events-none absolute left-1/2 -translate-x-1/2 inline-flex items-center justify-center rounded-[5px] border border-amber-300/55 bg-gradient-to-b from-[#332210] via-[#1c1207] to-[#100a03] font-mono font-bold leading-none text-amber-100 shadow-[0_2px_5px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(254,240,138,0.24)] ${
+                  isMobile
+                    ? '-bottom-[5px] h-[13px] min-w-[16px] px-1 text-[8px]'
+                    : '-bottom-[6px] h-[15px] min-w-[19px] px-1.5 text-[9px]'
+                }`}
+              >
+                3D
+              </kbd>
+            </button>
+          )}
         </div>
       </header>
 
@@ -2909,6 +3107,7 @@ export default function App() {
         onUpdateSlices={setSlices}
         onRestoreDefaults={() => setSlices(DEFAULT_WHEEL_SLICES)}
         onToggleRemoveSortedItem={setRemoveSortedItem}
+        onOpenModelsPage={SHOW_MODELS_STUDIO_LINKS ? onNavigateToModels : undefined}
       />
     </div>
   );

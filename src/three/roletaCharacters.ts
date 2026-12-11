@@ -126,6 +126,12 @@ export interface AnimatedActor {
   mountLeapVelY?: number;
   mountTurnSignal?: number;
   mountGallopInput?: boolean;
+  deerMixer?: THREE.AnimationMixer;
+  deerActions?: Record<string, THREE.AnimationAction>;
+  deerClipWeights?: Record<string, number>;
+  deerNeckBone?: THREE.Object3D | null;
+  deerHeadBone?: THREE.Object3D | null;
+  deerDisposeFns?: Array<() => void>;
   // Articulated wildlife rigs (fox, bunny, owl)
   leftWing?: THREE.Group;
   rightWing?: THREE.Group;

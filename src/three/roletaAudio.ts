@@ -2402,6 +2402,38 @@ class ThreeSpatialAudioEngine {
     });
   }
 
+  public playFlightToggle(takingOff: boolean) {
+    if (!this.insideDome) return;
+    this.withRunningContext(() => {
+      const buf = this.getOrBakeBuffer(takingOff ? 'flight_takeoff' : 'flight_land', 0.42, (data, sr, len) => {
+        let seed = takingOff ? 3113 : 4224;
+        let lp = 0;
+        const notes = takingOff
+          ? [noteToFreq('E5'), noteToFreq('G5'), noteToFreq('B5'), noteToFreq('E6')]
+          : [noteToFreq('B5'), noteToFreq('G5'), noteToFreq('E5')];
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          const n = (seed / 0xffffffff) * 2 - 1;
+          lp = lp * 0.84 + n * 0.16;
+
+          const airEnv = Math.sin(Math.min(1, t / 0.28) * Math.PI) * Math.exp(-t * 4.8);
+          let s = lp * 0.24 * airEnv;
+
+          for (let k = 0; k < notes.length; k++) {
+            const dt = t - k * (takingOff ? 0.042 : 0.048);
+            if (dt > 0) {
+              const env = Math.min(1, dt / 0.008) * Math.exp(-dt * 6.2);
+              s += Math.sin(2 * Math.PI * notes[k] * dt) * env * (takingOff ? 0.17 : 0.13);
+            }
+          }
+          data[i] = Math.tanh(s) * 0.5;
+        }
+      });
+      this.playUiBuffer(buf, takingOff ? 0.44 : 0.36, 1, 0, true);
+    });
+  }
+
   public playSnowballThrow(worldPos?: THREE.Vector3) {
     const posClone = worldPos ? worldPos.clone() : undefined;
     this.withRunningContext(() => {

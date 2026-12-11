@@ -3262,18 +3262,46 @@ export function createBakeryCookieStation(mats: SharedSceneMaterials): VillagePi
 export function createSweetshopCandyStation(mats: SharedSceneMaterials): VillagePickupStation {
   const group = new THREE.Group();
   const candyWhiteMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    emissive: 0x334155,
+    color: 0xfdf8f0,
+    emissive: 0x3b2f2f,
+    emissiveIntensity: 0.1,
+    roughness: 0.2,
+    metalness: 0.02,
+  });
+  const mintGreenMat = new THREE.MeshStandardMaterial({
+    color: 0x16a34a,
+    emissive: 0x052e16,
+    emissiveIntensity: 0.1,
+    roughness: 0.22,
+    metalness: 0.03,
+  });
+  const creamTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    roughness: 0.54,
+    metalness: 0.02,
+  });
+  const goldFoilMat = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    emissive: 0x78350f,
     emissiveIntensity: 0.12,
-    roughness: 0.24,
+    roughness: 0.22,
+    metalness: 0.85,
+  });
+  const bulbGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xfbbf24,
+    emissiveIntensity: 1.75,
+    roughness: 0.2,
   });
   const jarGlassMat = new THREE.MeshPhysicalMaterial({
     color: 0xe0f2fe,
-    roughness: 0.12,
+    roughness: 0.08,
     metalness: 0.02,
-    clearcoat: 0.9,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.36,
+    depthWrite: false,
   });
   const highlightRingMat = new THREE.MeshBasicMaterial({
     color: 0xfbbf24,
@@ -3281,87 +3309,553 @@ export function createSweetshopCandyStation(mats: SharedSceneMaterials): Village
     opacity: 0,
     depthWrite: false,
   });
+
+  // Procedural artisan signboard texture ("DOCES")
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 512;
+  signCanvas.height = 160;
+  const sctx = signCanvas.getContext('2d')!;
+  const bgGrad = sctx.createLinearGradient(0, 0, 0, 160);
+  bgGrad.addColorStop(0, '#5a1017');
+  bgGrad.addColorStop(0.5, '#7f1d1d');
+  bgGrad.addColorStop(1, '#450a0a');
+  sctx.fillStyle = bgGrad;
+  sctx.fillRect(0, 0, 512, 160);
+
+  // Double gold Victorian border
+  sctx.strokeStyle = '#fcd34d';
+  sctx.lineWidth = 6;
+  sctx.strokeRect(10, 10, 492, 140);
+  sctx.strokeStyle = 'rgba(254, 243, 199, 0.55)';
+  sctx.lineWidth = 2;
+  sctx.strokeRect(20, 20, 472, 120);
+
+  // Peppermint swirl medallions flanking the title
+  const drawPeppermintSwirl = (cx: number, cy: number, r: number) => {
+    sctx.save();
+    sctx.beginPath();
+    sctx.arc(cx, cy, r, 0, Math.PI * 2);
+    sctx.fillStyle = '#fffbeb';
+    sctx.fill();
+    sctx.lineWidth = 2.5;
+    sctx.strokeStyle = '#fcd34d';
+    sctx.stroke();
+    sctx.fillStyle = '#dc2626';
+    for (let k = 0; k < 6; k++) {
+      const a0 = (k / 6) * Math.PI * 2;
+      sctx.beginPath();
+      sctx.moveTo(cx, cy);
+      sctx.arc(cx, cy, r - 3, a0, a0 + Math.PI / 6);
+      sctx.closePath();
+      sctx.fill();
+    }
+    sctx.restore();
+  };
+  drawPeppermintSwirl(78, 80, 26);
+  drawPeppermintSwirl(434, 80, 26);
+
+  sctx.fillStyle = '#fef3c7';
+  sctx.font = 'bold 56px Georgia, "Times New Roman", serif';
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  sctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  sctx.shadowBlur = 8;
+  sctx.shadowOffsetY = 3;
+  sctx.fillText('DOCES', 256, 84);
+
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  signTex.anisotropy = 4;
+  signTex.needsUpdate = true;
+  const signFaceMat = new THREE.MeshStandardMaterial({
+    map: signTex,
+    roughness: 0.42,
+    metalness: 0.08,
+  });
+
   const disposables: Array<{ dispose: () => void }> = [
     candyWhiteMat,
+    mintGreenMat,
+    creamTrimMat,
+    goldFoilMat,
+    bulbGlowMat,
     jarGlassMat,
     highlightRingMat,
+    signTex,
+    signFaceMat,
   ];
   const track = <T extends { dispose: () => void }>(item: T): T => {
     disposables.push(item);
     return item;
   };
 
-  // Striped wooden sweetshop barrel-crate display stand
-  const crateBase = new THREE.Mesh(
-    track(new RoundedBoxGeometry(0.84, 0.56, 0.56, 2, 0.025)),
+  // 1. Stepped Walnut & Bark Plinth + Paneled Sweetshop Counter
+  const plinth = new THREE.Mesh(
+    track(new RoundedBoxGeometry(1.04, 0.08, 0.68, 2, 0.02)),
+    mats.bark
+  );
+  plinth.position.y = 0.04;
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  group.add(plinth);
+
+  const cornerBracketGeo = track(new THREE.CylinderGeometry(0.036, 0.042, 0.09, 12));
+  for (const cx of [-0.47, 0.47]) {
+    for (const cz of [-0.29, 0.29]) {
+      const foot = new THREE.Mesh(cornerBracketGeo, mats.brass);
+      foot.position.set(cx, 0.045, cz);
+      foot.castShadow = true;
+      group.add(foot);
+    }
+  }
+
+  const counterBody = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.96, 0.5, 0.6, 2, 0.022)),
     mats.walnut
   );
-  crateBase.position.y = 0.28;
-  crateBase.castShadow = true;
-  crateBase.receiveShadow = true;
-  group.add(crateBase);
+  counterBody.position.y = 0.33;
+  counterBody.castShadow = true;
+  counterBody.receiveShadow = true;
+  group.add(counterBody);
 
-  const trim = new THREE.Mesh(
-    track(new RoundedBoxGeometry(0.88, 0.07, 0.6, 2, 0.02)),
+  // Recessed festive front & back wainscot panels with cream molding
+  const panelFrameGeo = track(new RoundedBoxGeometry(0.36, 0.34, 0.028, 2, 0.008));
+  const panelInnerGeo = track(new RoundedBoxGeometry(0.3, 0.28, 0.034, 2, 0.006));
+  for (const pz of [0.298, -0.298]) {
+    for (const px of [-0.24, 0.24]) {
+      const frame = new THREE.Mesh(panelFrameGeo, creamTrimMat);
+      frame.position.set(px, 0.33, pz);
+      group.add(frame);
+      const inner = new THREE.Mesh(panelInnerGeo, mats.festiveRed);
+      inner.position.set(px, 0.33, pz);
+      group.add(inner);
+    }
+  }
+
+  // Side recessed panels
+  const sidePanelFrameGeo = track(new RoundedBoxGeometry(0.028, 0.34, 0.42, 2, 0.008));
+  const sidePanelInnerGeo = track(new RoundedBoxGeometry(0.034, 0.28, 0.36, 2, 0.006));
+  for (const px of [-0.478, 0.478]) {
+    const sFrame = new THREE.Mesh(sidePanelFrameGeo, creamTrimMat);
+    sFrame.position.set(px, 0.33, 0);
+    group.add(sFrame);
+    const sInner = new THREE.Mesh(sidePanelInnerGeo, mats.bark);
+    sInner.position.set(px, 0.33, 0);
+    group.add(sInner);
+  }
+
+  // Overhanging beveled countertop + crimson bullnose trim + emerald cloth runner
+  const counterTop = new THREE.Mesh(
+    track(new RoundedBoxGeometry(1.08, 0.07, 0.72, 2, 0.02)),
+    mats.walnut
+  );
+  counterTop.position.y = 0.615;
+  counterTop.castShadow = true;
+  counterTop.receiveShadow = true;
+  group.add(counterTop);
+
+  const counterTrim = new THREE.Mesh(
+    track(new RoundedBoxGeometry(1.11, 0.028, 0.75, 2, 0.01)),
     mats.festiveRed
   );
-  trim.position.y = 0.57;
-  group.add(trim);
+  counterTrim.position.y = 0.595;
+  group.add(counterTrim);
 
-  // Glass apothecary candy jar on top
-  const jar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.17, 0.16, 0.3, 18)), jarGlassMat);
-  jar.position.set(-0.18, 0.75, 0);
-  group.add(jar);
+  const runner = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.42, 0.014, 0.735, 2, 0.006)),
+    mats.ribbonGreen
+  );
+  runner.position.set(0.02, 0.652, 0);
+  runner.receiveShadow = true;
+  group.add(runner);
 
-  const holderBox = new THREE.Mesh(
-    track(new RoundedBoxGeometry(0.32, 0.18, 0.3, 2, 0.02)),
+  // Brass corner studs along countertop edge
+  const studGeo = track(new THREE.SphereGeometry(0.014, 8, 8));
+  for (const sx of [-0.51, 0.51]) {
+    for (const sz of [-0.33, 0.33]) {
+      const stud = new THREE.Mesh(studGeo, mats.brass);
+      stud.position.set(sx, 0.652, sz);
+      group.add(stud);
+    }
+  }
+
+  // 2. Candy-Striped Brass-Capped Canopy Pillars & Striped Sweetshop Awning
+  const postGeo = track(new THREE.CylinderGeometry(0.028, 0.032, 0.84, 14));
+  const collarGeo = track(new THREE.TorusGeometry(0.038, 0.011, 8, 16));
+  for (const px of [-0.44, 0.44]) {
+    const post = new THREE.Mesh(postGeo, mats.candyStripe);
+    post.position.set(px, 1.07, -0.24);
+    post.castShadow = true;
+    group.add(post);
+
+    for (const cy of [0.67, 1.46]) {
+      const collar = new THREE.Mesh(collarGeo, mats.brass);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(px, cy, -0.24);
+      group.add(collar);
+    }
+  }
+
+  const canopyGroup = new THREE.Group();
+  canopyGroup.position.set(0, 1.41, 0.04);
+  group.add(canopyGroup);
+
+  // Sloped striped awning ribs (9 alternating crimson & cream panels)
+  const ribCount = 9;
+  const ribWidth = 1.18 / ribCount;
+  const ribGeo = track(new RoundedBoxGeometry(ribWidth + 0.004, 0.055, 0.74, 2, 0.018));
+  const scallopGeo = track(new THREE.CylinderGeometry(ribWidth * 0.48, ribWidth * 0.48, 0.04, 12));
+  for (let i = 0; i < ribCount; i++) {
+    const rx = -1.18 * 0.5 + ribWidth * (i + 0.5);
+    const mat = i % 2 === 0 ? mats.festiveRed : creamTrimMat;
+    const rib = new THREE.Mesh(ribGeo, mat);
+    rib.position.set(rx, 0, 0);
+    rib.rotation.x = 0.27;
+    rib.castShadow = true;
+    rib.receiveShadow = true;
+    canopyGroup.add(rib);
+
+    const scallop = new THREE.Mesh(scallopGeo, mat);
+    scallop.rotation.x = Math.PI / 2;
+    scallop.position.set(rx, -0.105, 0.355);
+    canopyGroup.add(scallop);
+  }
+
+  // Dusted snow pillow capping the upper canopy slope
+  const canopySnow = new THREE.Mesh(
+    track(new RoundedBoxGeometry(1.16, 0.045, 0.32, 2, 0.02)),
     mats.snow
   );
-  holderBox.position.set(0.18, 0.69, 0);
-  group.add(holderBox);
+  canopySnow.position.set(0, 0.072, -0.17);
+  canopySnow.rotation.x = 0.27;
+  canopySnow.receiveShadow = true;
+  canopyGroup.add(canopySnow);
 
+  // Warm fairy-light bulbs tucked under the front awning eaves
+  const bulbGeo = track(new THREE.SphereGeometry(0.02, 10, 8));
+  const socketGeo = track(new THREE.CylinderGeometry(0.012, 0.014, 0.024, 8));
+  for (const bx of [-0.42, -0.21, 0, 0.21, 0.42]) {
+    const sock = new THREE.Mesh(socketGeo, mats.brass);
+    sock.position.set(bx, -0.115, 0.29);
+    canopyGroup.add(sock);
+    const bulb = new THREE.Mesh(bulbGeo, bulbGlowMat);
+    bulb.position.set(bx, -0.135, 0.29);
+    canopyGroup.add(bulb);
+  }
+
+  // Crest Signboard ("DOCES") + Brass Frame + Gold Star Finial above canopy
+  const signBack = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.66, 0.22, 0.055, 2, 0.014)),
+    mats.walnut
+  );
+  signBack.position.set(0, 0.22, -0.18);
+  signBack.castShadow = true;
+  canopyGroup.add(signBack);
+
+  const signBorder = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.68, 0.24, 0.036, 2, 0.012)),
+    mats.brass
+  );
+  signBorder.position.set(0, 0.22, -0.18);
+  canopyGroup.add(signBorder);
+
+  const signPlaneGeo = track(new THREE.PlaneGeometry(0.61, 0.18));
+  const signFront = new THREE.Mesh(signPlaneGeo, signFaceMat);
+  signFront.position.set(0, 0.22, -0.151);
+  canopyGroup.add(signFront);
+
+  const signBackFace = new THREE.Mesh(signPlaneGeo, signFaceMat);
+  signBackFace.rotation.y = Math.PI;
+  signBackFace.position.set(0, 0.22, -0.209);
+  canopyGroup.add(signBackFace);
+
+  const crestStar = new THREE.Mesh(
+    track(new THREE.OctahedronGeometry(0.055, 0)),
+    mats.goldStar
+  );
+  crestStar.scale.set(1, 1.18, 0.45);
+  crestStar.position.set(0, 0.375, -0.18);
+  canopyGroup.add(crestStar);
+
+  // 3. Sculpted Curved Candy Cane Builder (Spiral Peppermint + Wintergreen variants)
   const caneCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, -0.09, 0),
-    new THREE.Vector3(0, 0.08, 0),
-    new THREE.Vector3(0.022, 0.135, 0),
-    new THREE.Vector3(0.068, 0.14, 0),
-    new THREE.Vector3(0.085, 0.095, 0),
+    new THREE.Vector3(0, -0.135, 0),
+    new THREE.Vector3(0, 0.085, 0),
+    new THREE.Vector3(0.022, 0.145, 0),
+    new THREE.Vector3(0.068, 0.155, 0),
+    new THREE.Vector3(0.095, 0.112, 0),
   ]);
-  const caneGeo = track(new THREE.TubeGeometry(caneCurve, 18, 0.017, 8, false));
-  const bandGeo = track(new THREE.TorusGeometry(0.0175, 0.0045, 6, 12));
-  const createPropCane = () => {
-    const cg = new THREE.Group();
-    const base = new THREE.Mesh(caneGeo, candyWhiteMat);
-    base.castShadow = true;
-    cg.add(base);
-    for (let i = 0; i < 5; i++) {
-      const t = 0.12 + i * 0.165;
-      const band = new THREE.Mesh(bandGeo, mats.festiveRed);
-      band.position.copy(caneCurve.getPoint(t));
-      band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), caneCurve.getTangent(t));
-      cg.add(band);
+  const caneGeo = track(new THREE.TubeGeometry(caneCurve, 28, 0.0185, 12, false));
+  // Align TubeGeometry UVs (u=length, v=circumference) with mats.candyStripe (repeat 1x7 along V)
+  const caneUv = caneGeo.getAttribute('uv');
+  if (caneUv) {
+    for (let i = 0; i < caneUv.count; i++) {
+      const u = caneUv.getX(i);
+      const v = caneUv.getY(i);
+      caneUv.setXY(i, v, u * 0.62);
     }
+    caneUv.needsUpdate = true;
+  }
+  const caneTipGeo = track(new THREE.SphereGeometry(0.0185, 10, 8));
+  const mintBandGeo = track(new THREE.TorusGeometry(0.019, 0.0046, 6, 12));
+  const caneStartPt = caneCurve.getPoint(0);
+  const caneEndPt = caneCurve.getPoint(1);
+  const caneBandPoints: Array<{ pos: THREE.Vector3; quat: THREE.Quaternion }> = [];
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  for (let i = 0; i < 6; i++) {
+    const t = 0.09 + i * 0.15;
+    caneBandPoints.push({
+      pos: caneCurve.getPoint(t),
+      quat: new THREE.Quaternion().setFromUnitVectors(zAxis, caneCurve.getTangent(t)),
+    });
+  }
+
+  const createHeroCane = (style: 'peppermint' | 'wintergreen' = 'peppermint', scale = 1.0) => {
+    const cg = new THREE.Group();
+    if (style === 'peppermint') {
+      const tube = new THREE.Mesh(caneGeo, mats.candyStripe);
+      tube.castShadow = true;
+      cg.add(tube);
+      const capA = new THREE.Mesh(caneTipGeo, candyWhiteMat);
+      capA.position.copy(caneStartPt);
+      cg.add(capA);
+      const capB = new THREE.Mesh(caneTipGeo, mats.festiveRed);
+      capB.position.copy(caneEndPt);
+      cg.add(capB);
+    } else {
+      const tube = new THREE.Mesh(caneGeo, candyWhiteMat);
+      tube.castShadow = true;
+      cg.add(tube);
+      const capA = new THREE.Mesh(caneTipGeo, candyWhiteMat);
+      capA.position.copy(caneStartPt);
+      cg.add(capA);
+      const capB = new THREE.Mesh(caneTipGeo, mintGreenMat);
+      capB.position.copy(caneEndPt);
+      cg.add(capB);
+      for (let i = 0; i < caneBandPoints.length; i++) {
+        const band = new THREE.Mesh(mintBandGeo, mintGreenMat);
+        band.position.copy(caneBandPoints[i].pos);
+        band.quaternion.copy(caneBandPoints[i].quat);
+        cg.add(band);
+      }
+    }
+    cg.scale.setScalar(scale);
     return cg;
   };
 
+  // Decorative crossed candy canes flanking the crest sign
+  for (const dir of [-1, 1]) {
+    const signCane = createHeroCane('peppermint', 0.62);
+    signCane.position.set(dir * 0.41, 0.21, -0.175);
+    signCane.rotation.set(0, dir > 0 ? Math.PI : 0, dir * 0.24);
+    canopyGroup.add(signCane);
+  }
+
   const canes: Array<{ mesh: THREE.Group; baseY: number; phase: number }> = [];
-  for (const [cx, cy, cz, rx, ry, rz] of [
-    [-0.22, 0.79, 0.04, 0.12, 0.4, -0.18],
-    [-0.14, 0.81, -0.05, -0.1, 2.2, 0.16],
-    [-0.18, 0.82, 0.01, 0.06, -1.1, 0.1],
-    [0.12, 0.82, 0.04, 0.14, 0.6, -0.2],
-    [0.22, 0.83, -0.03, -0.12, 1.9, 0.18],
-    [0.17, 0.85, 0.02, 0.05, -0.8, 0.12],
-  ]) {
-    const c = createPropCane();
+
+  // 4A. Left Counter: Turned Glass Apothecary Jar filled with peppermint candies & canes
+  const jarGroup = new THREE.Group();
+  jarGroup.position.set(-0.33, 0.65, 0.04);
+  group.add(jarGroup);
+
+  const jarProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.11, 0.0),
+    new THREE.Vector2(0.115, 0.02),
+    new THREE.Vector2(0.06, 0.048),
+    new THREE.Vector2(0.145, 0.095),
+    new THREE.Vector2(0.155, 0.24),
+    new THREE.Vector2(0.125, 0.31),
+    new THREE.Vector2(0.135, 0.335),
+    new THREE.Vector2(0.118, 0.335),
+  ];
+  const jarBody = new THREE.Mesh(track(new THREE.LatheGeometry(jarProfile, 24)), jarGlassMat);
+  jarBody.renderOrder = 2;
+  jarGroup.add(jarBody);
+
+  const jarNeckBrass = new THREE.Mesh(
+    track(new THREE.TorusGeometry(0.13, 0.011, 8, 22)),
+    mats.brass
+  );
+  jarNeckBrass.rotation.x = Math.PI / 2;
+  jarNeckBrass.position.y = 0.325;
+  jarGroup.add(jarNeckBrass);
+
+  // Brass-knobbed glass lid resting tilted beside the jar
+  const jarLidGroup = new THREE.Group();
+  jarLidGroup.position.set(-0.12, 0.045, 0.17);
+  jarLidGroup.rotation.set(0.32, 0.2, -0.25);
+  jarGroup.add(jarLidGroup);
+  const lidDisc = new THREE.Mesh(track(new THREE.CylinderGeometry(0.125, 0.132, 0.028, 18)), mats.brass);
+  jarLidGroup.add(lidDisc);
+  const lidKnob = new THREE.Mesh(track(new THREE.SphereGeometry(0.026, 12, 10)), mats.brass);
+  lidKnob.position.y = 0.028;
+  jarLidGroup.add(lidKnob);
+
+  // Peppermint spheres & canes nestled inside the apothecary jar
+  const sweetSphereGeo = track(new THREE.SphereGeometry(0.028, 10, 8));
+  for (const [sx, sy, sz, mat] of [
+    [-0.045, 0.11, 0.03, mats.festiveRed],
+    [0.05, 0.11, -0.02, mintGreenMat],
+    [0.0, 0.115, -0.055, candyWhiteMat],
+    [-0.02, 0.15, 0.045, mintGreenMat],
+    [0.045, 0.15, 0.035, mats.festiveRed],
+    [-0.05, 0.145, -0.035, candyWhiteMat],
+  ] as Array<[number, number, number, THREE.MeshStandardMaterial]>) {
+    const sp = new THREE.Mesh(sweetSphereGeo, mat);
+    sp.position.set(sx, sy, sz);
+    jarGroup.add(sp);
+  }
+
+  for (const [cx, cy, cz, rx, ry, rz, style] of [
+    [-0.055, 0.24, 0.02, 0.1, 0.35, -0.14, 'peppermint'],
+    [0.048, 0.255, -0.03, -0.08, 2.25, 0.12, 'wintergreen'],
+    [0.0, 0.265, 0.035, 0.06, -1.2, 0.08, 'peppermint'],
+    [-0.02, 0.245, -0.045, -0.11, 1.4, -0.1, 'peppermint'],
+  ] as Array<[number, number, number, number, number, number, 'peppermint' | 'wintergreen']>) {
+    const c = createHeroCane(style, 0.92);
     c.position.set(cx, cy, cz);
     c.rotation.set(rx, ry, rz);
-    group.add(c);
-    canes.push({ mesh: c, baseY: cy, phase: cx * 7 + cz * 9 });
+    jarGroup.add(c);
+    canes.push({ mesh: c, baseY: cy, phase: cx * 9 + cz * 7 });
+  }
+
+  // 4B. Center Counter: Two-Tier Brass & Walnut Candy-Cane Carousel Rack (8 hero canes)
+  const rackGroup = new THREE.Group();
+  rackGroup.position.set(0.02, 0.658, 0.04);
+  group.add(rackGroup);
+
+  const rackBaseProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.14, 0.0),
+    new THREE.Vector2(0.13, 0.025),
+    new THREE.Vector2(0.065, 0.045),
+    new THREE.Vector2(0.035, 0.08),
+    new THREE.Vector2(0.0, 0.08),
+  ];
+  const rackFoot = new THREE.Mesh(track(new THREE.LatheGeometry(rackBaseProfile, 20)), mats.walnut);
+  rackFoot.castShadow = true;
+  rackGroup.add(rackFoot);
+
+  const spindle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.015, 0.02, 0.38, 12)), mats.brass);
+  spindle.position.y = 0.24;
+  spindle.castShadow = true;
+  rackGroup.add(spindle);
+
+  const lowerRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.115, 0.012, 8, 24)), mats.brass);
+  lowerRing.rotation.x = Math.PI / 2;
+  lowerRing.position.y = 0.14;
+  rackGroup.add(lowerRing);
+
+  const upperRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.082, 0.012, 8, 24)), mats.brass);
+  upperRing.rotation.x = Math.PI / 2;
+  upperRing.position.y = 0.34;
+  rackGroup.add(upperRing);
+
+  const rackFinial = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.032, 0)), mats.goldStar);
+  rackFinial.position.y = 0.445;
+  rackGroup.add(rackFinial);
+
+  const carouselCount = 8;
+  for (let i = 0; i < carouselCount; i++) {
+    const ang = (i / carouselCount) * Math.PI * 2 + 0.18;
+    const style = i % 3 === 1 ? 'wintergreen' : 'peppermint';
+    const c = createHeroCane(style, 1.05);
+    const radius = 0.095;
+    const cy = 0.255;
+    c.position.set(Math.cos(ang) * radius, cy, Math.sin(ang) * radius);
+    // Point hooks outward radially with gentle upward presentation tilt
+    c.rotation.set(0, -ang, -0.09);
+    rackGroup.add(c);
+    canes.push({ mesh: c, baseY: cy, phase: i * 0.85 });
+  }
+
+  // 4C. Right Counter: Tilted Slatted Festive Candy Crate with Ribbon Bow & Foil Bonbons
+  const basketGroup = new THREE.Group();
+  basketGroup.position.set(0.35, 0.658, 0.05);
+  basketGroup.rotation.y = -0.22;
+  group.add(basketGroup);
+
+  const basketBase = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.28, 0.03, 0.26, 2, 0.01)),
+    mats.walnut
+  );
+  basketBase.position.y = 0.015;
+  basketBase.castShadow = true;
+  basketGroup.add(basketBase);
+
+  const slatHGeo = track(new RoundedBoxGeometry(0.29, 0.035, 0.022, 2, 0.006));
+  const slatSGeo = track(new RoundedBoxGeometry(0.022, 0.035, 0.27, 2, 0.006));
+  for (const sy of [0.055, 0.115]) {
+    for (const sz of [-0.125, 0.125]) {
+      const s = new THREE.Mesh(slatHGeo, mats.walnut);
+      s.position.set(0, sy, sz);
+      s.castShadow = true;
+      basketGroup.add(s);
+    }
+    for (const sx of [-0.135, 0.135]) {
+      const s = new THREE.Mesh(slatSGeo, mats.bark);
+      s.position.set(sx, sy, 0);
+      s.castShadow = true;
+      basketGroup.add(s);
+    }
+  }
+
+  // Crimson satin band + double bow loop on front of basket
+  const basketBand = new THREE.Mesh(
+    track(new RoundedBoxGeometry(0.3, 0.028, 0.028, 2, 0.006)),
+    mats.festiveRed
+  );
+  basketBand.position.set(0, 0.085, 0.128);
+  basketGroup.add(basketBand);
+  const bowLoopGeo = track(new THREE.TorusGeometry(0.022, 0.007, 6, 12));
+  for (const dir of [-1, 1]) {
+    const loop = new THREE.Mesh(bowLoopGeo, mats.festiveRed);
+    loop.position.set(dir * 0.022, 0.095, 0.145);
+    loop.rotation.z = dir * 0.35;
+    basketGroup.add(loop);
+  }
+
+  // Twisted foil peppermint bonbons inside the crate
+  const bonbonCoreGeo = track(new THREE.SphereGeometry(0.026, 10, 8));
+  const bonbonWingGeo = track(new THREE.ConeGeometry(0.018, 0.034, 8));
+  for (const [bx, by, bz, ry, mat] of [
+    [-0.06, 0.058, 0.06, 0.4, mats.festiveRed],
+    [0.05, 0.058, 0.07, -0.5, goldFoilMat],
+    [0.0, 0.062, -0.05, 1.1, mats.festiveRed],
+    [-0.07, 0.088, -0.01, -0.8, goldFoilMat],
+    [0.06, 0.09, 0.01, 0.7, mintGreenMat],
+  ] as Array<[number, number, number, number, THREE.MeshStandardMaterial]>) {
+    const bg = new THREE.Group();
+    bg.position.set(bx, by, bz);
+    bg.rotation.y = ry;
+    const core = new THREE.Mesh(bonbonCoreGeo, mat);
+    core.scale.set(1.25, 0.9, 0.95);
+    bg.add(core);
+    for (const dir of [-1, 1]) {
+      const wing = new THREE.Mesh(bonbonWingGeo, mat);
+      wing.rotation.z = dir * (Math.PI / 2);
+      wing.position.x = dir * 0.034;
+      bg.add(wing);
+    }
+    basketGroup.add(bg);
+  }
+
+  // Extra leaning candy canes nestled in the festive crate
+  for (const [cx, cy, cz, rx, ry, rz, style] of [
+    [-0.05, 0.19, 0.02, 0.2, 0.3, -0.22, 'peppermint'],
+    [0.045, 0.2, -0.02, -0.18, 2.0, 0.2, 'wintergreen'],
+    [0.0, 0.21, 0.03, 0.12, -1.1, 0.16, 'peppermint'],
+  ] as Array<[number, number, number, number, number, number, 'peppermint' | 'wintergreen']>) {
+    const c = createHeroCane(style, 0.94);
+    c.position.set(cx, cy, cz);
+    c.rotation.set(rx, ry, rz);
+    basketGroup.add(c);
+    canes.push({ mesh: c, baseY: cy, phase: cx * 11 + cz * 5 });
   }
 
   const highlightRing = new THREE.Mesh(
-    track(new THREE.RingGeometry(0.46, 0.58, 30)),
+    track(new THREE.RingGeometry(0.56, 0.68, 32)),
     highlightRingMat
   );
   highlightRing.rotation.x = -Math.PI / 2;
@@ -3369,8 +3863,8 @@ export function createSweetshopCandyStation(mats: SharedSceneMaterials): Village
   group.add(highlightRing);
 
   const pickProxyMat = track(new THREE.MeshBasicMaterial({ visible: false }));
-  const pickProxy = new THREE.Mesh(track(new THREE.BoxGeometry(1.02, 1.12, 0.76)), pickProxyMat);
-  pickProxy.position.y = 0.56;
+  const pickProxy = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 1.55, 0.88)), pickProxyMat);
+  pickProxy.position.y = 0.78;
   group.add(pickProxy);
 
   let pickPopTimer = 0;
@@ -3378,7 +3872,7 @@ export function createSweetshopCandyStation(mats: SharedSceneMaterials): Village
   return {
     item: 'candycane',
     group,
-    pickTargets: [pickProxy, crateBase, holderBox],
+    pickTargets: [pickProxy, counterBody, counterTop, canopyGroup, rackGroup],
     pickupLocalX: 0,
     pickupLocalZ: 0,
     setHighlight: (active: boolean, elapsed: number) => {
@@ -3388,9 +3882,11 @@ export function createSweetshopCandyStation(mats: SharedSceneMaterials): Village
       const pop = pickPopTimer > 0 ? Math.sin((pickPopTimer / 0.32) * Math.PI) * 0.065 : 0;
       for (let i = 0; i < canes.length; i++) {
         const cn = canes[i];
-        const lift = active ? Math.max(0, Math.sin(elapsed * 3.5 + cn.phase)) * 0.025 : 0;
+        const lift = active ? Math.max(0, Math.sin(elapsed * 3.5 + cn.phase)) * 0.022 : 0;
         cn.mesh.position.y = cn.baseY + lift + pop;
       }
+      crestStar.rotation.y = elapsed * 0.85;
+      rackFinial.rotation.y = -elapsed * 1.1;
     },
     triggerPick: () => {
       pickPopTimer = 0.32;

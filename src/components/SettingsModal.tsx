@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Box,
   Check,
+  ExternalLink,
   Gamepad2,
   Gauge,
   Globe,
@@ -51,6 +53,7 @@ export interface SettingsModalProps {
   onUpdateSlices: (next: WheelSlice[]) => void;
   onRestoreDefaults: () => void;
   onToggleRemoveSortedItem: (next: boolean) => void;
+  onOpenModelsPage?: () => void;
 }
 
 interface HoverTipState {
@@ -207,6 +210,7 @@ export function SettingsModal({
   onUpdateSlices,
   onRestoreDefaults,
   onToggleRemoveSortedItem,
+  onOpenModelsPage,
 }: SettingsModalProps) {
   const [internalTab, setInternalTab] = useState<SettingsTab>('premios');
   const activeTab = controlledActiveTab ?? internalTab;
@@ -305,6 +309,11 @@ export function SettingsModal({
       label: 'Pular',
       keys: 'Espaço',
       desc: 'Salta sobre cercas, degraus e montes de neve.',
+    },
+    {
+      label: 'Voar pelo domo (Peter Pan)',
+      keys: '2× Espaço / X',
+      desc: 'Aperte pular duas vezes rapidinho dentro do domo para voar suavemente e parar no ar onde quiser. Olhe para a direção desejada ou use Espaço / X para subir e descer, e aperte pular 2× de novo para pousar.',
     },
     {
       label: 'Arremessar bola de neve',
@@ -424,7 +433,7 @@ export function SettingsModal({
           />
 
           {/* Compact Header */}
-          <div className="relative flex items-center justify-between gap-4 px-5 pt-4 pb-3.5 sm:px-6">
+          <div className="relative flex items-center justify-between gap-3 px-5 pt-4 pb-3.5 sm:px-6">
             <h2
               id="roleta-natalina-title"
               className="font-serif text-lg sm:text-xl font-bold tracking-wide text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
@@ -432,25 +441,47 @@ export function SettingsModal({
               Roleta Natalina
             </h2>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fechar menu (Esc)"
-              {...tipHandlers(
-                'Fechar menu',
-                'Fecha este painel e retorna imediatamente à cena natalina.',
-                'Esc'
+            <div className="flex items-center gap-2.5 shrink-0">
+              {onOpenModelsPage && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenModelsPage();
+                  }}
+                  {...tipHandlers(
+                    'Estúdio de Modelos 3D (/modelos)',
+                    'Abre o laboratório de testes para inspecionar os modelos da vila, animações e novos arquivos do Blender.'
+                  )}
+                  className="rounded-full bg-gradient-to-b from-[#fef08a]/85 via-[#d97706]/80 to-[#78350f] p-[1.5px] shadow-[0_4px_12px_rgba(0,0,0,0.5)] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[1px] active:scale-[0.96] cursor-pointer"
+                >
+                  <span className="relative flex h-8 items-center gap-1.5 overflow-hidden rounded-full border border-black/45 bg-gradient-to-b from-[#165e43] via-[#0d3f2d] to-[#062217] px-3 text-xs font-semibold text-amber-50 shadow-[inset_0_1px_2px_rgba(255,255,255,0.18)] whitespace-nowrap">
+                    <Box className="h-3.5 w-3.5 text-amber-200" />
+                    <span>Modelos 3D</span>
+                  </span>
+                </button>
               )}
-              className="group relative h-9 w-9 shrink-0 rounded-full bg-gradient-to-b from-[#fde68a]/80 via-[#b45309]/60 to-[#451a03]/85 p-[1.5px] shadow-[0_5px_14px_rgba(0,0,0,0.55)] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[1px] active:translate-y-[1px] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-amber-300 cursor-pointer"
-            >
-              <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-black/45 bg-gradient-to-b from-[#163445] via-[#0c212e] to-[#06131b] text-amber-100 shadow-[inset_0_2px_4px_rgba(255,255,255,0.14),inset_0_-3px_6px_rgba(0,0,0,0.55)] group-hover:text-amber-50">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-1.5 top-0.5 h-[40%] rounded-full bg-gradient-to-b from-white/22 to-transparent"
-                />
-                <X className="relative z-[1] h-4 w-4 transition-transform duration-150 group-hover:rotate-90" />
-              </span>
-            </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fechar menu (Esc)"
+                {...tipHandlers(
+                  'Fechar menu',
+                  'Fecha este painel e retorna imediatamente à cena natalina.',
+                  'Esc'
+                )}
+                className="group relative h-9 w-9 shrink-0 rounded-full bg-gradient-to-b from-[#fde68a]/80 via-[#b45309]/60 to-[#451a03]/85 p-[1.5px] shadow-[0_5px_14px_rgba(0,0,0,0.55)] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[1px] active:translate-y-[1px] active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-amber-300 cursor-pointer"
+              >
+                <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-black/45 bg-gradient-to-b from-[#163445] via-[#0c212e] to-[#06131b] text-amber-100 shadow-[inset_0_2px_4px_rgba(255,255,255,0.14),inset_0_-3px_6px_rgba(0,0,0,0.55)] group-hover:text-amber-50">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-1.5 top-0.5 h-[40%] rounded-full bg-gradient-to-b from-white/22 to-transparent"
+                  />
+                  <X className="relative z-[1] h-4 w-4 transition-transform duration-150 group-hover:rotate-90" />
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Walnut & Burnished-Brass Navigation Rail */}
@@ -522,6 +553,38 @@ export function SettingsModal({
             {/* ============================================================== */}
             {activeTab === 'geral' && (
               <div className="divide-y divide-amber-200/12">
+                {onOpenModelsPage && (
+                  <div
+                    {...tipHandlers(
+                      'Estúdio de Modelos 3D (/modelos)',
+                      'Abre a página de testes para inspecionar qualquer modelo 3D, testar animações ou importar arquivos .GLB.'
+                    )}
+                    className="flex items-center justify-between gap-4 py-3 first:pt-0.5 rounded-lg transition-colors hover:bg-amber-200/[0.03]"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <BrassMedallionIcon tone="emerald">
+                        <Box className="h-4 w-4 text-emerald-100" />
+                      </BrassMedallionIcon>
+                      <span className="text-sm font-semibold text-amber-50">
+                        Estúdio de Modelos 3D
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenModelsPage();
+                      }}
+                      className="rounded-full bg-gradient-to-b from-[#fef08a] via-[#d97706] to-[#78350f] p-[1.5px] shadow-[0_4px_12px_rgba(0,0,0,0.45)] transition-transform duration-150 hover:-translate-y-[0.5px] active:scale-[0.97] cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5 rounded-full border border-black/40 bg-gradient-to-b from-[#165e43] to-[#08291c] px-3.5 py-1 text-xs font-semibold text-amber-100 whitespace-nowrap">
+                        Abrir /modelos
+                        <ExternalLink className="h-3.5 w-3.5 text-amber-200" />
+                      </span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Camera Mode */}
                 <div
                   {...tipHandlers(
@@ -825,6 +888,7 @@ export function SettingsModal({
                     onToggle={() => onToggleMusic(!musicMuted)}
                   />
                 </div>
+
               </div>
             )}
 

@@ -103,6 +103,8 @@ export interface FirstPersonController {
   setTelescopeOverride: (locked: boolean) => void;
   isTelescopeOverride: () => boolean;
   isMoving: () => boolean;
+  isFlying: () => boolean;
+  getFlightSpeedRatio: () => number;
   isMounted: () => boolean;
   getMountedReindeer: () => AnimatedActor | null;
   findNearbyReindeer: (maxDist?: number) => AnimatedActor | null;
@@ -1163,11 +1165,16 @@ export function createFirstPersonController(
   let velY = 0;
   let velZ = 0;
   let isGrounded = true;
+  let isFlying = false;
   let jumpQueued = false;
+  let lastJumpTapMs = 0;
   let stickX = 0;
   let stickY = 0;
   let walkPhase = 0;
   let walkIntensity = 0;
+  const DOUBLE_TAP_JUMP_MS = 340;
+  const DOME_CENTER_Y = 6.2;
+  const DOME_FLIGHT_INNER_R = 35.4;
 
   // Mounted Reindeer State
   let mountedDeer: AnimatedActor | null = null;
@@ -1268,7 +1275,9 @@ export function createFirstPersonController(
     velY = 0;
     velZ = 0;
     isGrounded = true;
+    isFlying = false;
     jumpQueued = false;
+    lastJumpTapMs = 0;
     camera.rotation.order = 'YXZ';
     camera.position.copy(playerPos);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
@@ -1338,7 +1347,7 @@ export function createFirstPersonController(
     const dy = _targetPos.y - startWorld.y;
     const dz = _targetPos.z - startWorld.z;
     const horizDist = Math.hypot(dx, dz);
-    if (horizDist < 1.2 || horizDist > 26) return false;
+    if (horizDist < 1.2 || horizDist > 26 || Math.abs(dy) > 7.5) return false;
 
     const gravity = 7.4;
     const flightTime = THREE.MathUtils.clamp(horizDist / 6.8, 0.84, 2.35);
@@ -1378,11 +1387,19 @@ export function createFirstPersonController(
       playerPos.z *= s;
     }
 
-    // 2. Keep out of the Roleta wooden stage, rear A-frame & front gifts
+    // Current vertical clearance of player's feet or reindeer's belly above local ground
+    const currentGroundY = groundHeightAt(playerPos.x, playerPos.z);
+    const footY = mountedDeer
+      ? currentGroundY + rideJumpY
+      : playerPos.y - 1.64;
+    const jumpElevation = Math.max(0, footY - currentGroundY);
+
+    // 2. Keep out of the Roleta wooden stage, rear A-frame & front gifts (soar freely above wheel rim when flying)
     const bx = 2.96 * WHEEL_SCALE + extraPad;
     const bzMin = -1.06 * WHEEL_SCALE - extraPad;
     const bzMax = 1.02 * WHEEL_SCALE + extraPad;
-    if (Math.abs(playerPos.x) < bx && playerPos.z > bzMin && playerPos.z < bzMax) {
+    const wheelStageBlocked = !isFlying || jumpElevation < 6.6;
+    if (wheelStageBlocked && Math.abs(playerPos.x) < bx && playerPos.z > bzMin && playerPos.z < bzMax) {
       const dxLeft = playerPos.x + bx;
       const dxRight = bx - playerPos.x;
       const dzBack = playerPos.z - bzMin;
@@ -1394,14 +1411,7 @@ export function createFirstPersonController(
       else playerPos.x = bx;
     }
 
-    // Current vertical clearance of player's feet or reindeer's belly above local ground
-    const currentGroundY = groundHeightAt(playerPos.x, playerPos.z);
-    const footY = mountedDeer
-      ? currentGroundY + rideJumpY
-      : playerPos.y - 1.64;
-    const jumpElevation = Math.max(0, footY - currentGroundY);
-
-    // 3. Keep out of cabins, props, trees, and obstacles (skipping if jumped over)
+    // 3. Keep out of cabins, props, trees, and obstacles (skipping if jumped/flown over)
     const pushCircle = (
       cx: number,
       cz: number,
@@ -1413,8 +1423,8 @@ export function createFirstPersonController(
       const dz = playerPos.z - cz;
       const dist = Math.hypot(dx, dz);
       if (dist < minRad && dist > 0.0001) {
-        // If obstacle is jumpable and feet/mount are high enough, allow flying over it
-        if (jumpable && jumpElevation >= obstacleHeight - 0.12) {
+        // If obstacle is jumpable or player is flying above its roofline/crown, glide cleanly over it
+        if ((jumpable || isFlying) && jumpElevation >= obstacleHeight - 0.12) {
           return;
         }
         const push = minRad / dist;
@@ -1480,6 +1490,26 @@ export function createFirstPersonController(
         const other = deerPool[i];
         if (other === ignoreDeer || !other.group.visible) continue;
         pushCircle(other.group.position.x, other.group.position.z, 1.68, 1.45, true);
+      }
+    }
+    // 4. Spherical curved glass ceiling/wall clamp when flying high inside the Snow Globe dome
+    if (isFlying) {
+      const dyDome = playerPos.y - DOME_CENTER_Y;
+      const domeDist = Math.hypot(playerPos.x, dyDome, playerPos.z);
+      const maxSphereR = DOME_FLIGHT_INNER_R - extraPad * 0.5;
+      if (domeDist > maxSphereR && domeDist > 0.0001) {
+        const nx = playerPos.x / domeDist;
+        const ny = dyDome / domeDist;
+        const nz = playerPos.z / domeDist;
+        playerPos.x = nx * maxSphereR;
+        playerPos.y = DOME_CENTER_Y + ny * maxSphereR;
+        playerPos.z = nz * maxSphereR;
+        const vDotN = velX * nx + velY * ny + velZ * nz;
+        if (vDotN > 0) {
+          velX -= vDotN * nx;
+          velY -= vDotN * ny;
+          velZ -= vDotN * nz;
+        }
       }
     }
   };
@@ -1569,7 +1599,9 @@ export function createFirstPersonController(
     velY = 0;
     velZ = 0;
     isGrounded = true;
+    isFlying = false;
     jumpQueued = false;
+    lastJumpTapMs = 0;
     return true;
   };
 
@@ -1701,7 +1733,9 @@ export function createFirstPersonController(
     velY = 0;
     velZ = 0;
     isGrounded = true;
+    isFlying = false;
     jumpQueued = false;
+    lastJumpTapMs = 0;
     walkIntensity = 0;
     roletaAudio.playBenchSit(true);
     return true;
@@ -1734,7 +1768,9 @@ export function createFirstPersonController(
       velY = 0;
       velZ = 0;
       isGrounded = true;
+      isFlying = false;
       jumpQueued = false;
+      lastJumpTapMs = 0;
       walkIntensity = 0;
     }
 
@@ -1752,6 +1788,49 @@ export function createFirstPersonController(
     throwTimer = 0;
     roletaAudio.playCampfireWarm(true, fireWorldPos);
     return true;
+  };
+
+  const handleJumpPress = () => {
+    if (!active || telescopeOverride) return;
+    if (warmingAtFire || seatedPose) {
+      if (warmingAtFire) stopWarmingAtFire(true);
+      if (seatedPose) standUp(true);
+      lastJumpTapMs = 0;
+      return;
+    }
+    if (mountedDeer) {
+      jumpQueued = true;
+      lastJumpTapMs = 0;
+      return;
+    }
+    const now = performance.now();
+    if (lastJumpTapMs > 0 && now - lastJumpTapMs <= DOUBLE_TAP_JUMP_MS) {
+      lastJumpTapMs = 0;
+      jumpQueued = false;
+      isFlying = !isFlying;
+      if (isFlying) {
+        isGrounded = false;
+        velY = Math.max(velY, 3.6);
+        roletaAudio.playFlightToggle(true);
+      } else {
+        velY = Math.min(velY, 0.8);
+        const curFootY = playerPos.y - 1.64;
+        const standGy = getPlatformSurfaceY(playerPos.x, playerPos.z, curFootY);
+        if (playerPos.y <= standGy + 1.72) {
+          playerPos.y = standGy + 1.64;
+          velY = 0;
+          isGrounded = true;
+        } else {
+          isGrounded = false;
+        }
+        roletaAudio.playFlightToggle(false);
+      }
+      return;
+    }
+    lastJumpTapMs = now;
+    if (!isFlying) {
+      jumpQueued = true;
+    }
   };
 
   return {
@@ -1776,7 +1855,9 @@ export function createFirstPersonController(
         velY = 0;
         velZ = 0;
         isGrounded = true;
+        isFlying = false;
         jumpQueued = false;
+        lastJumpTapMs = 0;
         handEnterProgress = 0;
       } else {
         telescopeOverride = false;
@@ -1788,7 +1869,9 @@ export function createFirstPersonController(
         keysDown.clear();
         stickX = 0;
         stickY = 0;
+        isFlying = false;
         jumpQueued = false;
+        lastJumpTapMs = 0;
         handEnterProgress = 0;
         hitFlinchPitch = 0;
         hitFlinchRoll = 0;
@@ -1803,7 +1886,9 @@ export function createFirstPersonController(
         keysDown.clear();
         stickX = 0;
         stickY = 0;
+        isFlying = false;
         jumpQueued = false;
+        lastJumpTapMs = 0;
         handPivot.visible = false;
       } else {
         handPivot.visible = active;
@@ -1823,6 +1908,11 @@ export function createFirstPersonController(
     isWarmingAtFire: () => warmingAtFire,
     startWarmingAtFire,
     stopWarmingAtFire,
+    isFlying: () => active && !telescopeOverride && !mountedDeer && isFlying,
+    getFlightSpeedRatio: () =>
+      active && !telescopeOverride && !mountedDeer && isFlying
+        ? THREE.MathUtils.clamp(Math.hypot(velX, velY, velZ) / 11.2, 0, 1)
+        : 0,
     isMoving: () =>
       !telescopeOverride &&
       !seatedPose &&
@@ -1835,7 +1925,12 @@ export function createFirstPersonController(
         keysDown.has('KeyA') ||
         keysDown.has('ArrowLeft') ||
         keysDown.has('KeyD') ||
-        keysDown.has('ArrowRight')),
+        keysDown.has('ArrowRight') ||
+        (isFlying &&
+          (keysDown.has('Space') ||
+            keysDown.has('KeyX') ||
+            keysDown.has('KeyZ') ||
+            keysDown.has('KeyV')))),
     resetPose,
     getSpawnPose: () => ({
       pos: new THREE.Vector3(0, groundHeightAt(0, 11.4) + 1.64, 11.4),
@@ -1843,6 +1938,18 @@ export function createFirstPersonController(
       pitch: 0.165,
     }),
     setKey: (code: string, down: boolean) => {
+      if (code === 'Space') {
+        if (down) {
+          const wasDown = keysDown.has('Space');
+          keysDown.add('Space');
+          if (!wasDown) {
+            handleJumpPress();
+          }
+        } else {
+          keysDown.delete('Space');
+        }
+        return;
+      }
       if (down) keysDown.add(code);
       else keysDown.delete(code);
     },
@@ -1851,19 +1958,14 @@ export function createFirstPersonController(
       stickY = THREE.MathUtils.clamp(y, -1, 1);
     },
     triggerJump: () => {
-      if (!active || telescopeOverride) return;
-      if (warmingAtFire || seatedPose) {
-        if (warmingAtFire) stopWarmingAtFire(true);
-        if (seatedPose) standUp(true);
-        return;
-      }
-      jumpQueued = true;
+      handleJumpPress();
     },
     clearKeys: () => {
       keysDown.clear();
       stickX = 0;
       stickY = 0;
       jumpQueued = false;
+      lastJumpTapMs = 0;
     },
     applyLookDelta: (dx: number, dy: number) => {
       if (!active || telescopeOverride) return;
@@ -1871,7 +1973,7 @@ export function createFirstPersonController(
         seatAlignActive = false;
         warmAlignActive = false;
       }
-      yaw -= dx * 0.0023;
+      yaw -= dx * 0.00184;
       if (seatedPose) {
         const maxOff = seatedPose.maxYawOffset ?? 1.55;
         if (maxOff < Math.PI - 0.05) {
@@ -1883,7 +1985,7 @@ export function createFirstPersonController(
           yaw = seatedPose.facingYaw + relYaw;
         }
       }
-      pitch = THREE.MathUtils.clamp(pitch - dy * 0.0021, -1.22, 1.22);
+      pitch = THREE.MathUtils.clamp(pitch - dy * 0.00168, -1.22, 1.22);
     },
     triggerThrow: (aimNdcX = 0, aimNdcY = 0) => {
       if (!active || telescopeOverride || warmingAtFire || throwState === 'animating') return;
@@ -2136,6 +2238,90 @@ export function createFirstPersonController(
             );
           } else {
             camera.position.set(targetCamX, targetCamY, targetCamZ);
+          }
+          camera.rotation.set(pitch + hitFlinchPitch, yaw, hitFlinchRoll, 'YXZ');
+        } else if (isFlying) {
+          // Smooth Peter Pan 3D flight + hover-anywhere damping inside the dome
+          const flightSpeed = (sprinting ? 11.2 : 6.6) * analogScale;
+          let vertInput = 0;
+          if (allowInput) {
+            if (keysDown.has('Space')) vertInput += 1;
+            if (keysDown.has('KeyX') || keysDown.has('KeyZ') || keysDown.has('KeyV')) vertInput -= 1;
+          }
+
+          let targetVx = 0;
+          let targetVy = 0;
+          let targetVz = 0;
+
+          if (len > 0.001 || vertInput !== 0) {
+            const cosP = Math.cos(pitch);
+            const sinP = Math.sin(pitch);
+            const fwd3X = -Math.sin(yaw) * cosP;
+            const fwd3Y = sinP;
+            const fwd3Z = -Math.cos(yaw) * cosP;
+            const rightX = Math.cos(yaw);
+            const rightZ = -Math.sin(yaw);
+
+            const scaleHoriz = len > 1 ? 1 / len : 1;
+            const nf = inputFwd * scaleHoriz;
+            const nr = inputRight * scaleHoriz;
+
+            let wishX = fwd3X * nf + rightX * nr;
+            let wishY = fwd3Y * nf + vertInput * 0.86;
+            let wishZ = fwd3Z * nf + rightZ * nr;
+
+            const wishMag = Math.hypot(wishX, wishY, wishZ);
+            if (wishMag > 0.001) {
+              const norm = wishMag > 1 ? 1 / wishMag : 1;
+              wishX *= norm;
+              wishY *= norm;
+              wishZ *= norm;
+              targetVx = wishX * flightSpeed;
+              targetVy = wishY * flightSpeed;
+              targetVz = wishZ * flightSpeed;
+            }
+          }
+
+          const hasFlightInput = len > 0.001 || vertInput !== 0;
+          const flightDamp = hasFlightInput ? 5.6 : 7.4;
+          velX = THREE.MathUtils.damp(velX, targetVx, flightDamp, dt);
+          velY = THREE.MathUtils.damp(velY, targetVy, flightDamp, dt);
+          velZ = THREE.MathUtils.damp(velZ, targetVz, flightDamp, dt);
+
+          // Crisp complete stop when hovering with zero input
+          if (!hasFlightInput) {
+            if (Math.abs(velX) < 0.012) velX = 0;
+            if (Math.abs(velY) < 0.012) velY = 0;
+            if (Math.abs(velZ) < 0.012) velZ = 0;
+          }
+
+          playerPos.x += velX * dt;
+          playerPos.y += velY * dt;
+          playerPos.z += velZ * dt;
+          resolveGroundAndObstacles();
+
+          const currentFootY = playerPos.y - 1.64;
+          const standGy = getPlatformSurfaceY(playerPos.x, playerPos.z, currentFootY);
+          const minEyeY = standGy + 1.64;
+          if (playerPos.y < minEyeY) {
+            playerPos.y = minEyeY;
+            if (velY < 0) velY = 0;
+          }
+
+          isGrounded = false;
+          jumpQueued = false;
+          walkIntensity = THREE.MathUtils.damp(walkIntensity, 0, 10, dt);
+
+          if (poseSmoothTimer > 0) {
+            poseSmoothTimer = Math.max(0, poseSmoothTimer - dt);
+            _smoothCamPrev.copy(camera.position);
+            camera.position.set(
+              THREE.MathUtils.damp(_smoothCamPrev.x, playerPos.x, 12.5, dt),
+              THREE.MathUtils.damp(_smoothCamPrev.y, playerPos.y, 12.5, dt),
+              THREE.MathUtils.damp(_smoothCamPrev.z, playerPos.z, 12.5, dt)
+            );
+          } else {
+            camera.position.set(playerPos.x, playerPos.y, playerPos.z);
           }
           camera.rotation.set(pitch + hitFlinchPitch, yaw, hitFlinchRoll, 'YXZ');
         } else {

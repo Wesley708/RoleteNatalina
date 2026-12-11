@@ -39,6 +39,11 @@ import {
   SharedSceneMaterials,
 } from './roletaCharacters';
 import {
+  createLowPolyVillageReindeer,
+  type LowPolyHarnessTheme,
+  type VillageReindeerModelType,
+} from './lowPolyReindeerLoader';
+import {
   createAppleOrchardStation,
   createBakeryCookieStation,
   createCampfireBrazier,
@@ -681,6 +686,7 @@ export interface ReindeerPromptInfo {
   isSitting?: boolean;
   aimedCampfire?: boolean;
   isWarming?: boolean;
+  isFlying?: boolean;
   telescopeActive: boolean;
   telescopeYawNorm: number;
   telescopePitchNorm: number;
@@ -710,6 +716,7 @@ interface RoletaViewportProps {
   showFps?: boolean;
   onFpsChange?: (fps: number) => void;
   modelVisibility?: SceneModelVisibility;
+  reindeerModelStyle?: 'blender' | 'procedural' | 'lowpoly';
 }
 
 const INSIDE_WHEEL_SCALE = 1.0;
@@ -747,6 +754,9 @@ const _pointer = new THREE.Vector2();
 const _teleEyeWorld = new THREE.Vector3();
 const _teleCamQuat = new THREE.Quaternion();
 const _teleEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _deerAxisX = new THREE.Vector3(1, 0, 0);
+const _deerAxisZ = new THREE.Vector3(0, 0, 1);
+const _deerDeltaQuat = new THREE.Quaternion();
 
 /** Smooth continuous snow ground height function with natural winter micro-contours */
 function groundHeightAt(x: number, z: number): number {
@@ -798,6 +808,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       showFps = false,
       onFpsChange,
       modelVisibility = DEFAULT_SCENE_MODEL_VISIBILITY,
+      reindeerModelStyle = 'procedural',
     },
     ref
   ) {
@@ -812,6 +823,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
     const uiBlockedRef = useRef<boolean>(uiBlocked);
     const showFpsRef = useRef<boolean>(showFps);
     const modelVisibilityRef = useRef<SceneModelVisibility>(modelVisibility);
+    const reindeerModelStyleRef = useRef<'blender' | 'procedural' | 'lowpoly'>(reindeerModelStyle);
     const onSpinStartRef = useRef(onSpinStart);
     const onSpinCompleteRef = useRef(onSpinComplete);
     const onHubClickRef = useRef(onHubClick);
@@ -832,6 +844,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
     uiBlockedRef.current = uiBlocked;
     showFpsRef.current = showFps;
     modelVisibilityRef.current = modelVisibility;
+    reindeerModelStyleRef.current = reindeerModelStyle;
     onSpinStartRef.current = onSpinStart;
     onSpinCompleteRef.current = onSpinComplete;
     onHubClickRef.current = onHubClick;
@@ -1093,7 +1106,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       controls.target.set(0, 3.4, 0);
       controls.enableDamping = !isSoftwareGl;
       controls.dampingFactor = 0.06;
-      controls.rotateSpeed = lookSensitivityRef.current;
+      controls.rotateSpeed = lookSensitivityRef.current * 0.8;
       controls.enablePan = false;
       controls.minDistance = 5.2;
       controls.maxDistance = 126.0;
@@ -2175,11 +2188,12 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
         });
       }
 
-      const cabinCollider: CircleCollider = { x: cabinX, z: cabinZ, r: 3.3 };
+      const cabinCollider: CircleCollider = { x: cabinX, z: cabinZ, r: 3.3, height: Math.max(4.6, cabin.ridgeY + 0.25) };
       const houseColliders: CircleCollider[] = villageHouses.map((h) => ({
         x: h.x,
         z: h.z,
         r: 3.3,
+        height: Math.max(4.6, h.ridgeY + 0.25),
       }));
 
       // Cabin Garden Snowman + Roadside Bench + Conversing Workshop Elf Duo
@@ -2788,9 +2802,18 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
         markSpot(cx, cz, 1.8);
       }
 
-      // === 4 INTEGRATED REINDEER (2 HITCHED AT SLEIGH TEAM + 2 PATROLLING SCENIC TRAILS) ===
+      // === 4 INTEGRATED REINDEER (BLENDER / PROCEDURAL / LOW-POLY) ===
+      const reindeerCleanups: Array<() => void> = [];
+      let refreshReindeerShadows: ((root: THREE.Object3D) => void) | null = null;
+      const currentReindeerModelStyle = reindeerModelStyleRef.current ?? 'procedural';
+
       const registerReindeer = (
-        deer: ReturnType<typeof createReindeer>,
+        opts: {
+          isRudolph?: boolean;
+          harnessColor?: LowPolyHarnessTheme;
+          antlerVariant?: 'majestic' | 'graceful';
+          coatTone?: 'chestnut' | 'caribou' | 'tawny';
+        },
         startPos: [number, number],
         rotY: number,
         phase: number,
@@ -2802,9 +2825,6 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
         deerName = 'Rena'
       ) => {
         const y = groundHeightAt(startPos[0], startPos[1]);
-        deer.group.position.set(startPos[0], y, startPos[1]);
-        deer.group.rotation.y = rotY;
-        dioramaGroup.add(deer.group);
         for (const [wx, wz] of waypoints) {
           markSpot(wx, wz, 2.5);
         }
@@ -2814,15 +2834,70 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
           }
         }
 
+        if (currentReindeerModelStyle === 'procedural') {
+          const deer = createReindeer(sharedMats, {
+            isRudolph: opts.isRudolph,
+            antlerVariant: opts.antlerVariant ?? (opts.isRudolph ? 'majestic' : 'graceful'),
+            harnessColor: opts.harnessColor ?? (opts.isRudolph ? 'crimson' : 'emerald'),
+            coatTone: opts.coatTone ?? (opts.isRudolph ? 'chestnut' : 'caribou'),
+            hasSaddleBlanket: true,
+          });
+          deer.group.position.set(startPos[0], y, startPos[1]);
+          deer.group.rotation.y = rotY;
+          dioramaGroup.add(deer.group);
+
+          const actor: AnimatedActor = {
+            group: deer.group,
+            bodyGroup: deer.bodyGroup,
+            neckGroup: deer.neckGroup,
+            headGroup: deer.headGroup,
+            tailGroup: deer.tailGroup,
+            leftEar: deer.leftEar,
+            rightEar: deer.rightEar,
+            legs: deer.legs,
+            baseY: y,
+            baseRotY: rotY,
+            phase,
+            kind: 'reindeer',
+            deerName,
+            wanderWaypoints: waypoints,
+            sprintWaypoints,
+            wanderIndex: initialState === 'walk' ? 1 % waypoints.length : 0,
+            wanderState: initialState,
+            wanderTimer: initialTimer,
+            walkSpeed: initialState === 'walk' ? 0.85 : 0,
+            gaitPhase: phase,
+            idleMode,
+            extraBounce: 0,
+            deerSprintTimer: 0,
+            deerStartleTimer: 0,
+            deerSprintBlend: 0,
+            deerBankAngle: 0,
+            deerJingleCooldown: 0,
+          };
+          animatedActors.push(actor);
+          reindeerActors.push(actor);
+          reindeerGroupToActor.set(deer.group, actor);
+          return;
+        }
+
+        const deer = createLowPolyVillageReindeer(
+          {
+            isRudolph: opts.isRudolph,
+            harnessColor: opts.harnessColor,
+            modelType: currentReindeerModelStyle === 'lowpoly' ? 'lowpoly' : 'blender',
+          },
+          (loadedActor) => {
+            refreshReindeerShadows?.(loadedActor.group);
+          }
+        );
+        deer.group.position.set(startPos[0], y, startPos[1]);
+        deer.group.rotation.y = rotY;
+        dioramaGroup.add(deer.group);
+
         const actor: AnimatedActor = {
           group: deer.group,
           bodyGroup: deer.bodyGroup,
-          neckGroup: deer.neckGroup,
-          headGroup: deer.headGroup,
-          tailGroup: deer.tailGroup,
-          leftEar: deer.leftEar,
-          rightEar: deer.rightEar,
-          legs: deer.legs,
           baseY: y,
           baseRotY: rotY,
           phase,
@@ -2843,6 +2918,7 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
           deerBankAngle: 0,
           deerJingleCooldown: 0,
         };
+        reindeerCleanups.push(deer.attachToActor(actor));
         animatedActors.push(actor);
         reindeerActors.push(actor);
         reindeerGroupToActor.set(deer.group, actor);
@@ -2852,13 +2928,12 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
 
       // 1. Rudolph (Lead Right Sleigh Team beside the Reindeer Handler Elf & Hitching Post)
       registerReindeer(
-        createReindeer(sharedMats, {
+        {
           isRudolph: true,
-          antlerVariant: 'majestic',
           harnessColor: 'crimson',
+          antlerVariant: 'majestic',
           coatTone: 'chestnut',
-          hasSaddleBlanket: true,
-        }),
+        },
         [rudolphX, rudolphZ],
         sleighRot,
         0.6,
@@ -2882,13 +2957,12 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
 
       // 2. Dasher (Lead Left Sleigh Team grazing at the carrot & hay trough)
       registerReindeer(
-        createReindeer(sharedMats, {
+        {
           isRudolph: false,
-          antlerVariant: 'graceful',
           harnessColor: 'emerald',
+          antlerVariant: 'graceful',
           coatTone: 'caribou',
-          hasSaddleBlanket: true,
-        }),
+        },
         [dasherX, dasherZ],
         sleighRot,
         2.1,
@@ -2912,13 +2986,12 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
 
       // 3. Comet (Scenic Cabin Meadow & South-East Forest Clearing Trail)
       registerReindeer(
-        createReindeer(sharedMats, {
+        {
           isRudolph: false,
-          antlerVariant: 'majestic',
           harnessColor: 'gold',
+          antlerVariant: 'majestic',
           coatTone: 'tawny',
-          hasSaddleBlanket: true,
-        }),
+        },
         [5.8, 13.8],
         -0.45,
         3.1,
@@ -2937,13 +3010,12 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
 
       // 4. Blitzen (North Clearing Meadow & Northern Pine Glades)
       registerReindeer(
-        createReindeer(sharedMats, {
+        {
           isRudolph: false,
-          antlerVariant: 'graceful',
           harnessColor: 'crimson',
+          antlerVariant: 'graceful',
           coatTone: 'chestnut',
-          hasSaddleBlanket: true,
-        }),
+        },
         [2.4, -13.6],
         1.95,
         1.8,
@@ -3395,6 +3467,32 @@ export const RoletaViewport = forwardRef<RoletaViewportHandle, RoletaViewportPro
       let lastSelectiveFocusX = Number.NaN;
       let lastSelectiveFocusZ = Number.NaN;
       let lastSelectiveFrame = -999;
+
+      refreshReindeerShadows = (root: THREE.Object3D) => {
+        const entry = actorShadowEntries.find((e) => e.root === root);
+        if (!entry) return;
+        entry.heroMeshes.length = 0;
+        entry.detailMeshes.length = 0;
+        entry.receiveMeshes.length = 0;
+        entry.baseHeroCast.length = 0;
+        entry.baseDetailCast.length = 0;
+        entry.baseReceive.length = 0;
+        root.traverse((child) => {
+          if (!(child instanceof THREE.Mesh)) return;
+          if (child.receiveShadow) {
+            entry.receiveMeshes.push(child);
+            entry.baseReceive.push(true);
+          }
+          if (child.userData?.heroShadow === true) {
+            entry.heroMeshes.push(child);
+            entry.baseHeroCast.push(child.castShadow);
+          } else {
+            entry.detailMeshes.push(child);
+            entry.baseDetailCast.push(child.castShadow);
+          }
+        });
+        lastSelectiveFrame = -999;
+      };
 
       const syncSelectiveShadows = (
         lowMode: boolean,
@@ -4127,7 +4225,7 @@ uniform float uWhipZ;${extraVertAttr}`
 
           const scale = ring.baseScale + ((i * 37) % 10) * 0.044;
           placedTrees.push({ x: tx, z: tz });
-          treeColliders.push({ x: tx, z: tz, r: 0.45 * scale });
+          treeColliders.push({ x: tx, z: tz, r: 0.45 * scale, height: Math.max(3.8, scale * 4.8) });
 
           const decoration: 'full' | 'fairy' | 'none' =
             ring.allowDecoration === 'none'
@@ -5515,6 +5613,7 @@ uniform float uWhipZ;${extraVertAttr}`
       let lastPromptIsSitting = false;
       let lastPromptAimedCampfire = false;
       let lastPromptIsWarming = false;
+      let lastPromptIsFlying = false;
       let lastPromptTelescopeActive = false;
       let lastPromptTelescopeYaw = 0;
       let lastPromptTelescopePitch = 0;
@@ -5531,6 +5630,7 @@ uniform float uWhipZ;${extraVertAttr}`
       let lastCrosshairProbeFrame = -99;
       let lastProbedSitting = false;
       let lastProbedWarming = false;
+      let lastProbedFlying = false;
       let cachedAimedStation: VillagePickupStation | null = null;
       let cachedAimedTelescope = false;
 
@@ -5563,6 +5663,7 @@ uniform float uWhipZ;${extraVertAttr}`
         aimedCampfire = false,
         isWarming = false
       ) => {
+        const isFlying = firstPerson.isFlying();
         if (
           nearbyName === lastPromptNearby &&
           mountedName === lastPromptMounted &&
@@ -5584,6 +5685,7 @@ uniform float uWhipZ;${extraVertAttr}`
           seatLabel === lastPromptSeatLabel &&
           aimedCampfire === lastPromptAimedCampfire &&
           isWarming === lastPromptIsWarming &&
+          isFlying === lastPromptIsFlying &&
           telescopeActive === lastPromptTelescopeActive &&
           telescopeYawNorm === lastPromptTelescopeYaw &&
           telescopePitchNorm === lastPromptTelescopePitch &&
@@ -5614,6 +5716,7 @@ uniform float uWhipZ;${extraVertAttr}`
         lastPromptSeatLabel = seatLabel;
         lastPromptAimedCampfire = aimedCampfire;
         lastPromptIsWarming = isWarming;
+        lastPromptIsFlying = isFlying;
         lastPromptTelescopeActive = telescopeActive;
         lastPromptTelescopeYaw = telescopeYawNorm;
         lastPromptTelescopePitch = telescopePitchNorm;
@@ -5642,6 +5745,7 @@ uniform float uWhipZ;${extraVertAttr}`
           isSitting,
           aimedCampfire,
           isWarming,
+          isFlying,
           telescopeActive,
           telescopeYawNorm,
           telescopePitchNorm,
@@ -6606,12 +6710,12 @@ uniform float uWhipZ;${extraVertAttr}`
         const zoomPanScale = 8.0 / Math.max(4.0, teleZoom);
         const sens = lookSensitivityRef.current * zoomPanScale;
         teleTargetRelYaw = THREE.MathUtils.clamp(
-          teleTargetRelYaw - dx * 0.00055 * sens,
+          teleTargetRelYaw - dx * 0.00044 * sens,
           -TELESCOPE_MAX_YAW_OFFSET,
           TELESCOPE_MAX_YAW_OFFSET
         );
         teleTargetRelPitch = THREE.MathUtils.clamp(
-          teleTargetRelPitch - dy * 0.00055 * sens,
+          teleTargetRelPitch - dy * 0.00044 * sens,
           -TELESCOPE_MAX_PITCH_OFFSET,
           TELESCOPE_MAX_PITCH_OFFSET
         );
@@ -7000,7 +7104,7 @@ uniform float uWhipZ;${extraVertAttr}`
               const dx = e.clientX - teleLastDrag.x;
               const dy = e.clientY - teleLastDrag.y;
               teleLastDrag = { x: e.clientX, y: e.clientY };
-              applyTelescopeLookDelta(dx * 1.45, dy * 1.45);
+              applyTelescopeLookDelta(dx * 1.81, dy * 1.81);
               renderer.domElement.style.cursor = 'grabbing';
             } else {
               renderer.domElement.style.cursor = 'grab';
@@ -7020,7 +7124,7 @@ uniform float uWhipZ;${extraVertAttr}`
             const dx = e.clientX - lastDragPos.x;
             const dy = e.clientY - lastDragPos.y;
             lastDragPos = { x: e.clientX, y: e.clientY };
-            firstPerson.applyLookDelta(dx * 1.65 * sens, dy * 1.65 * sens);
+            firstPerson.applyLookDelta(dx * 2.0625 * sens, dy * 2.0625 * sens);
             renderer.domElement.style.cursor = 'default';
             setUnlockedHoverTarget('', () => null);
           } else {
@@ -9952,58 +10056,127 @@ uniform float uWhipZ;${extraVertAttr}`
 
             const targetBank = THREE.MathUtils.clamp(-turnRateSignal * 0.42, -0.24, 0.24) * sprintBlend;
             actor.deerBankAngle = THREE.MathUtils.damp(actor.deerBankAngle ?? 0, targetBank, 8, dt);
-            const targetBodyZ = THREE.MathUtils.lerp(
-              Math.sin(gp) * 0.032 * moveBlend,
-              (actor.deerBankAngle ?? 0) + Math.sin(gp) * 0.022,
-              sprintBlend
-            );
 
-            const gallopSpinePitch = -Math.cos(gp + 0.25) * 0.16 * sprintBlend * moveBlend;
-            const targetBodyX = slopePitch + gallopSpinePitch - startleArc * 0.28 + leapPitch;
+            const eatRem = actor.deerEatTimer ?? 0;
+            const happyBlend = THREE.MathUtils.clamp((actor.deerHappyTimer ?? 0) / 1.2, 0, 1);
+            let eatNeckDelta = 0;
+            let eatHeadDelta = 0;
+            let eatBodyHop = 0;
+            if (eatRem > 0) {
+              if (eatRem > 0.65) {
+                const chewEnv = Math.sin(((eatRem - 0.65) / 1.0) * Math.PI);
+                eatNeckDelta = 0.22 * chewEnv;
+                eatHeadDelta = (0.14 + Math.sin(totalElapsed * 24.0) * 0.14) * chewEnv;
+              } else {
+                const nodEnv = Math.sin((eatRem / 0.65) * Math.PI);
+                eatNeckDelta = -0.18 * nodEnv;
+                eatHeadDelta = -0.22 * nodEnv + Math.sin(totalElapsed * 14.0) * 0.08 * nodEnv;
+                eatBodyHop = Math.max(0, Math.sin((eatRem / 0.65) * Math.PI * 2)) * 0.095;
+              }
+            }
 
-            // Charging stretched neck + level stabilized head looking into turns (lowered when mounted for clear sightlines)
-            const moveNeckX = isMountedByPlayer
-              ? THREE.MathUtils.lerp(
-                  0.34 + Math.sin(gp * 2 - 0.5) * 0.06,
-                  0.48 + Math.cos(gp - 0.3) * 0.09,
-                  sprintBlend
-                )
-              : THREE.MathUtils.lerp(
-                  0.08 + Math.sin(gp * 2 - 0.5) * 0.085,
-                  0.36 + Math.cos(gp - 0.3) * 0.12,
-                  sprintBlend
-                );
-            const moveHeadX = isMountedByPlayer
-              ? THREE.MathUtils.lerp(
-                  -0.18 - Math.sin(gp * 2 - 0.5) * 0.04,
-                  -0.29 - Math.cos(gp - 0.3) * 0.065,
-                  sprintBlend
-                )
-              : THREE.MathUtils.lerp(
-                  -0.06 - Math.sin(gp * 2 - 0.5) * 0.055,
-                  -0.28 - Math.cos(gp - 0.3) * 0.08,
-                  sprintBlend
-                );
-            const moveHeadY = THREE.MathUtils.lerp(
-              Math.sin(gp) * 0.06,
-              THREE.MathUtils.clamp(turnRateSignal * 0.36, -0.32, 0.32),
-              sprintBlend
-            );
-            const moveHeadZ = THREE.MathUtils.lerp(
-              Math.cos(gp) * 0.035,
-              (actor.deerBankAngle ?? 0) * 0.45,
-              sprintBlend
-            );
+            if (actor.deerMixer && actor.deerActions && actor.deerClipWeights) {
+              const isCelebration = isCheering || happyBlend > 0.05 || startleArc > 0.15;
+              const isGrazing =
+                !isCelebration &&
+                !isMountedByPlayer &&
+                moveBlend < 0.08 &&
+                (eatRem > 0 || actor.idleMode === 'graze');
+              const isGallop = !isCelebration && moveBlend >= 0.08 && sprintBlend > 0.45;
+              const isPrance =
+                !isCelebration &&
+                !isGallop &&
+                moveBlend >= 0.08 &&
+                (sprintBlend > 0.12 || curSpeed > 1.35);
+              const isWalk = !isCelebration && !isGallop && !isPrance && moveBlend >= 0.08;
+              const isIdle = !isCelebration && !isGrazing && !isGallop && !isPrance && !isWalk;
 
-            const targetNeckX =
-              THREE.MathUtils.lerp(idleNeckX, moveNeckX, moveBlend) -
-              startleArc * (isMountedByPlayer ? 0.06 : 0.24);
-            const targetHeadX = THREE.MathUtils.lerp(idleHeadX, moveHeadX, moveBlend) + startleArc * 0.12;
-            const targetHeadY = THREE.MathUtils.lerp(idleHeadY, moveHeadY, moveBlend);
-            const targetHeadZ = THREE.MathUtils.lerp(idleHeadZ, moveHeadZ, moveBlend);
+              const targets: Record<string, number> = {
+                idle: isIdle ? 1 : 0,
+                walk: isWalk ? 1 : 0,
+                prance: isPrance ? 1 : 0,
+                gallop: isGallop ? 1 : 0,
+                graze: isGrazing ? 1 : 0,
+                celebrate: isCelebration ? 1 : 0,
+              };
 
-            if (actor.legs) {
-              const grazeFrontStance = grazeWave * (1 - moveBlend);
+              const timeScales: Record<string, number> = {
+                idle: 1.0,
+                walk: THREE.MathUtils.clamp(curSpeed / 0.85, 0.72, 1.85),
+                prance: THREE.MathUtils.clamp(curSpeed / 2.2, 0.82, 1.55),
+                gallop: THREE.MathUtils.clamp(curSpeed / 4.8, 0.85, 1.65),
+                graze: eatRem > 0 ? 1.35 : 1.0,
+                celebrate: 1.15,
+              };
+
+              let weightSum = 0;
+              for (const key of Object.keys(actor.deerActions)) {
+                const prevW = actor.deerClipWeights[key] ?? 0;
+                const nextW = THREE.MathUtils.damp(prevW, targets[key] ?? 0, 9.5, dt);
+                actor.deerClipWeights[key] = nextW;
+                weightSum += nextW;
+              }
+
+              const invSum = weightSum > 1e-4 ? 1 / weightSum : 1;
+              for (const [key, action] of Object.entries(actor.deerActions)) {
+                const w = (actor.deerClipWeights[key] ?? 0) * invSum;
+                action.setEffectiveWeight(w);
+                action.setEffectiveTimeScale(timeScales[key] ?? 1.0);
+                action.paused = w < 0.002;
+              }
+
+              actor.deerMixer.update(dt);
+
+              const shakeEnv =
+                actor.idleMode === 'shake' && !isSprinting && !isMountedByPlayer
+                  ? Math.pow(Math.max(0, Math.sin(totalElapsed * 0.8 + actor.phase)), 6)
+                  : 0;
+
+              if (actor.deerNeckBone) {
+                const pitchDelta = isMountedByPlayer
+                  ? THREE.MathUtils.lerp(0.24, 0.34, sprintBlend)
+                  : eatRem > 0
+                    ? eatNeckDelta * 0.65
+                    : 0;
+                if (Math.abs(pitchDelta) > 0.001) {
+                  _deerDeltaQuat.setFromAxisAngle(_deerAxisX, pitchDelta);
+                  actor.deerNeckBone.quaternion.multiply(_deerDeltaQuat);
+                }
+              }
+              if (actor.deerHeadBone) {
+                const pitchDelta = isMountedByPlayer
+                  ? -THREE.MathUtils.lerp(0.16, 0.24, sprintBlend)
+                  : eatRem > 0
+                    ? eatHeadDelta * 0.65
+                    : 0;
+                const yawDelta = isMountedByPlayer
+                  ? THREE.MathUtils.clamp(turnRateSignal * 0.28, -0.26, 0.26)
+                  : shakeEnv > 0.02
+                    ? Math.sin(totalElapsed * 13.0 + actor.phase) * 0.18 * shakeEnv
+                    : 0;
+
+                if (Math.abs(pitchDelta) > 0.001) {
+                  _deerDeltaQuat.setFromAxisAngle(_deerAxisX, pitchDelta);
+                  actor.deerHeadBone.quaternion.multiply(_deerDeltaQuat);
+                }
+                if (Math.abs(yawDelta) > 0.001) {
+                  _deerDeltaQuat.setFromAxisAngle(_deerAxisZ, yawDelta);
+                  actor.deerHeadBone.quaternion.multiply(_deerDeltaQuat);
+                }
+              }
+            } else if (actor.legs) {
+              const moveFlHip = Math.sin(gp) * 0.62;
+              const moveFrHip = -Math.sin(gp) * 0.62;
+              const moveBlHip = -Math.sin(gp) * 0.58;
+              const moveBrHip = Math.sin(gp) * 0.58;
+
+              const moveFlKnee = Math.max(0, -Math.sin(gp)) * 0.88;
+              const moveFrKnee = Math.max(0, Math.sin(gp)) * 0.88;
+              const moveBlHock = Math.max(0, Math.sin(gp)) * 0.74;
+              const moveBrHock = Math.max(0, -Math.sin(gp)) * 0.74;
+
+              const grazeFrontStance =
+                (actor.idleMode === 'graze' && moveBlend < 0.08 ? 1 : 0) * (1 - moveBlend);
               let flHip = THREE.MathUtils.lerp(0.03 - grazeFrontStance * 0.1, moveFlHip, moveBlend);
               let frHip = THREE.MathUtils.lerp(-0.03 + grazeFrontStance * 0.1, moveFrHip, moveBlend);
               let blHip = THREE.MathUtils.lerp(-0.02, moveBlHip, moveBlend);
@@ -10038,83 +10211,139 @@ uniform float uWhipZ;${extraVertAttr}`
 
               const hipDamp = sprintBlend > 0.2 || startleArc > 0.05 || leapBlend > 0.05 ? 20 : 12;
               const kneeDamp = sprintBlend > 0.2 || startleArc > 0.05 || leapBlend > 0.05 ? 22 : 14;
-              actor.legs.fl.upper.rotation.x = THREE.MathUtils.damp(actor.legs.fl.upper.rotation.x, flHip, hipDamp, dt);
-              actor.legs.fr.upper.rotation.x = THREE.MathUtils.damp(actor.legs.fr.upper.rotation.x, frHip, hipDamp, dt);
-              actor.legs.bl.upper.rotation.x = THREE.MathUtils.damp(actor.legs.bl.upper.rotation.x, blHip, hipDamp, dt);
-              actor.legs.br.upper.rotation.x = THREE.MathUtils.damp(actor.legs.br.upper.rotation.x, brHip, hipDamp, dt);
+              actor.legs.fl.upper.rotation.x = THREE.MathUtils.damp(
+                actor.legs.fl.upper.rotation.x,
+                flHip,
+                hipDamp,
+                dt
+              );
+              actor.legs.fr.upper.rotation.x = THREE.MathUtils.damp(
+                actor.legs.fr.upper.rotation.x,
+                frHip,
+                hipDamp,
+                dt
+              );
+              actor.legs.bl.upper.rotation.x = THREE.MathUtils.damp(
+                actor.legs.bl.upper.rotation.x,
+                blHip,
+                hipDamp,
+                dt
+              );
+              actor.legs.br.upper.rotation.x = THREE.MathUtils.damp(
+                actor.legs.br.upper.rotation.x,
+                brHip,
+                hipDamp,
+                dt
+              );
 
-              actor.legs.fl.lower.rotation.x = THREE.MathUtils.damp(actor.legs.fl.lower.rotation.x, flKnee, kneeDamp, dt);
-              actor.legs.fr.lower.rotation.x = THREE.MathUtils.damp(actor.legs.fr.lower.rotation.x, frKnee, kneeDamp, dt);
-              actor.legs.bl.lower.rotation.x = THREE.MathUtils.damp(actor.legs.bl.lower.rotation.x, blHock, kneeDamp, dt);
-              actor.legs.br.lower.rotation.x = THREE.MathUtils.damp(actor.legs.br.lower.rotation.x, brHock, kneeDamp, dt);
-            }
+              actor.legs.fl.lower.rotation.x = THREE.MathUtils.damp(
+                actor.legs.fl.lower.rotation.x,
+                flKnee,
+                kneeDamp,
+                dt
+              );
+              actor.legs.fr.lower.rotation.x = THREE.MathUtils.damp(
+                actor.legs.fr.lower.rotation.x,
+                frKnee,
+                kneeDamp,
+                dt
+              );
+              actor.legs.bl.lower.rotation.x = THREE.MathUtils.damp(
+                actor.legs.bl.lower.rotation.x,
+                blHock,
+                kneeDamp,
+                dt
+              );
+              actor.legs.br.lower.rotation.x = THREE.MathUtils.damp(
+                actor.legs.br.lower.rotation.x,
+                brHock,
+                kneeDamp,
+                dt
+              );
 
-            const eatRem = actor.deerEatTimer ?? 0;
-            const happyBlend = THREE.MathUtils.clamp((actor.deerHappyTimer ?? 0) / 1.2, 0, 1);
-            let eatNeckDelta = 0;
-            let eatHeadDelta = 0;
-            let eatBodyHop = 0;
-            if (eatRem > 0) {
-              if (eatRem > 0.65) {
-                const chewEnv = Math.sin(((eatRem - 0.65) / 1.0) * Math.PI);
-                eatNeckDelta = 0.22 * chewEnv;
-                eatHeadDelta = (0.14 + Math.sin(totalElapsed * 24.0) * 0.14) * chewEnv;
-              } else {
-                const nodEnv = Math.sin((eatRem / 0.65) * Math.PI);
-                eatNeckDelta = -0.18 * nodEnv;
-                eatHeadDelta = -0.22 * nodEnv + Math.sin(totalElapsed * 14.0) * 0.08 * nodEnv;
-                eatBodyHop = Math.max(0, Math.sin((eatRem / 0.65) * Math.PI * 2)) * 0.095;
+              if (actor.neckGroup) {
+                const idleNeckX = 0;
+                const moveNeckX = isMountedByPlayer
+                  ? THREE.MathUtils.lerp(0.34, 0.48, sprintBlend)
+                  : THREE.MathUtils.lerp(0.08, 0.36, sprintBlend);
+                const targetNeckX =
+                  THREE.MathUtils.lerp(idleNeckX, moveNeckX, moveBlend) -
+                  startleArc * (isMountedByPlayer ? 0.06 : 0.24) +
+                  eatNeckDelta;
+                actor.neckGroup.rotation.x = THREE.MathUtils.damp(
+                  actor.neckGroup.rotation.x,
+                  targetNeckX,
+                  12,
+                  dt
+                );
+              }
+              if (actor.headGroup) {
+                const idleHeadX = 0;
+                const moveHeadX = isMountedByPlayer
+                  ? -THREE.MathUtils.lerp(0.18, 0.29, sprintBlend)
+                  : -THREE.MathUtils.lerp(0.06, 0.28, sprintBlend);
+                const targetHeadX =
+                  THREE.MathUtils.lerp(idleHeadX, moveHeadX, moveBlend) +
+                  startleArc * 0.12 +
+                  eatHeadDelta;
+                const targetHeadY = THREE.MathUtils.lerp(
+                  0,
+                  THREE.MathUtils.clamp(turnRateSignal * 0.36, -0.32, 0.32),
+                  sprintBlend
+                );
+                actor.headGroup.rotation.x = THREE.MathUtils.damp(
+                  actor.headGroup.rotation.x,
+                  targetHeadX,
+                  14,
+                  dt
+                );
+                actor.headGroup.rotation.y = THREE.MathUtils.damp(
+                  actor.headGroup.rotation.y,
+                  targetHeadY,
+                  8,
+                  dt
+                );
+              }
+              if (actor.tailGroup) {
+                const tailWag =
+                  Math.sin(totalElapsed * (7.5 + sprintBlend * 6.5) + actor.phase) *
+                  (0.14 * moveBlend + 0.06);
+                actor.tailGroup.rotation.z = tailWag;
+              }
+              if (actor.leftEar && actor.rightEar) {
+                const earBase = sprintBlend * 0.14;
+                actor.leftEar.rotation.z = 1.02 + earBase;
+                actor.rightEar.rotation.z = -1.02 - earBase;
               }
             }
 
             if (actor.bodyGroup) {
+              const gallopSpinePitch = -Math.cos(gp + 0.25) * 0.16 * sprintBlend * moveBlend;
+              const targetBodyX = actor.legs
+                ? slopePitch + gallopSpinePitch - startleArc * 0.28 + leapPitch
+                : slopePitch + leapPitch - startleArc * 0.24;
+              const targetBodyZ = actor.legs
+                ? (actor.deerBankAngle ?? 0) + Math.sin(gp) * 0.022 * sprintBlend
+                : actor.deerBankAngle ?? 0;
+
               actor.bodyGroup.position.y = THREE.MathUtils.damp(
                 actor.bodyGroup.position.y,
-                targetBodyY + eatBodyHop,
+                actor.legs ? targetBodyY + eatBodyHop : eatBodyHop + startleArc * 0.09,
                 14,
                 dt
               );
-              actor.bodyGroup.rotation.x = THREE.MathUtils.damp(actor.bodyGroup.rotation.x, targetBodyX, 12, dt);
-              actor.bodyGroup.rotation.z = THREE.MathUtils.damp(actor.bodyGroup.rotation.z, targetBodyZ, 11, dt);
-            }
-            if (actor.neckGroup) {
-              actor.neckGroup.rotation.x = THREE.MathUtils.damp(
-                actor.neckGroup.rotation.x,
-                targetNeckX + eatNeckDelta,
+              actor.bodyGroup.rotation.x = THREE.MathUtils.damp(
+                actor.bodyGroup.rotation.x,
+                targetBodyX,
                 12,
                 dt
               );
-            }
-            if (actor.headGroup) {
-              actor.headGroup.rotation.x = THREE.MathUtils.damp(
-                actor.headGroup.rotation.x,
-                targetHeadX + eatHeadDelta,
-                14,
+              actor.bodyGroup.rotation.z = THREE.MathUtils.damp(
+                actor.bodyGroup.rotation.z,
+                targetBodyZ,
+                11,
                 dt
               );
-              actor.headGroup.rotation.y = THREE.MathUtils.damp(actor.headGroup.rotation.y, targetHeadY, 8, dt);
-              actor.headGroup.rotation.z = THREE.MathUtils.damp(actor.headGroup.rotation.z, targetHeadZ, 10, dt);
-            }
-            if (actor.tailGroup) {
-              const tailWag =
-                Math.sin(totalElapsed * (7.5 + sprintBlend * 6.5 + happyBlend * 7.0) + actor.phase) *
-                  (0.14 * moveBlend + (isCheering || happyBlend > 0.05 ? 0.28 : 0.06)) +
-                Math.sin(totalElapsed * 14 + actor.phase) * 0.25 * earFlick;
-              actor.tailGroup.rotation.z = tailWag;
-              actor.tailGroup.rotation.x = THREE.MathUtils.damp(
-                actor.tailGroup.rotation.x,
-                -0.88 - sprintBlend * 0.42 + Math.sin(gp * 2) * 0.14 * sprintBlend - startleArc * 0.28,
-                12,
-                dt
-              );
-            }
-            if (actor.leftEar && actor.rightEar) {
-              const earBase = isCheering || happyBlend > 0.05 ? -0.18 : sprintBlend * 0.14;
-              const earSweepX = -0.26 * sprintBlend - 0.16 * startleArc + 0.12 * happyBlend;
-              actor.leftEar.rotation.x = THREE.MathUtils.damp(actor.leftEar.rotation.x, earSweepX, 12, dt);
-              actor.rightEar.rotation.x = THREE.MathUtils.damp(actor.rightEar.rotation.x, earSweepX, 12, dt);
-              actor.leftEar.rotation.z = 1.02 + earBase + earFlick * 0.28 + Math.sin(totalElapsed * 12) * 0.2 * shakeEnv;
-              actor.rightEar.rotation.z = -1.02 - earBase - earFlick * 0.22 - Math.sin(totalElapsed * 12) * 0.2 * shakeEnv;
             }
           } else if (actor.kind === 'snowman') {
             if ((actor.extraBounce ?? 0) > 0) {
@@ -12033,7 +12262,10 @@ uniform float uWhipZ;${extraVertAttr}`
           telescope.opticalTubeGroup.visible = easeBlend < 0.72;
           snowGlobe.setTelescopeHidden(teleActive && easeBlend > 0.45);
         } else {
-          const targetMountFov = firstPerson.isActive() && firstPerson.isMounted() ? 1 : 0;
+          const flightFovTarget = firstPerson.isActive() && firstPerson.isFlying()
+            ? firstPerson.getFlightSpeedRatio() * 0.34
+            : 0;
+          const targetMountFov = firstPerson.isActive() && firstPerson.isMounted() ? 1 : flightFovTarget;
           mountFovBlend = THREE.MathUtils.damp(mountFovBlend, targetMountFov, 7.5, dt);
           if (firstPerson.isActive() && (mountFovBlend > 0.002 || Math.abs(camera.fov - baseCameraFov) > 0.01)) {
             const boostDeg = camera.aspect < 1 ? 4.0 : 10.0;
@@ -12183,11 +12415,13 @@ uniform float uWhipZ;${extraVertAttr}`
             const isFiresideNow = firstPerson.isSittingFireside();
             const seatLabelNow = firstPerson.getSeatLabel();
             const isWarmingNow = firstPerson.isWarmingAtFire();
+            const isFlyingNow = firstPerson.isFlying();
             const probeStride = isMobileHardware ? 3 : 2;
             const shouldProbeCrosshair =
               frameCount - lastCrosshairProbeFrame >= probeStride ||
               isSittingNow !== lastProbedSitting ||
-              isWarmingNow !== lastProbedWarming;
+              isWarmingNow !== lastProbedWarming ||
+              isFlyingNow !== lastProbedFlying;
             if (!shouldProbeCrosshair) {
               setAllStationsHighlight(cachedAimedStation);
               telescope.setHighlight(cachedAimedTelescope, totalElapsed);
@@ -12195,6 +12429,7 @@ uniform float uWhipZ;${extraVertAttr}`
               lastCrosshairProbeFrame = frameCount;
               lastProbedSitting = isSittingNow;
               lastProbedWarming = isWarmingNow;
+              lastProbedFlying = isFlyingNow;
 
               if (isWarmingNow) {
                 cachedAimedStation = null;
@@ -12998,7 +13233,7 @@ uniform float uWhipZ;${extraVertAttr}`
         },
         setLookSensitivity: (sens) => {
           lookSensitivityRef.current = sens;
-          controls.rotateSpeed = sens;
+          controls.rotateSpeed = sens * 0.8;
         },
         setCameraMode: (mode) => {
           cameraModeRef.current = mode;
@@ -13517,6 +13752,7 @@ uniform float uWhipZ;${extraVertAttr}`
         mistTex.dispose();
         extraTextures.forEach((t) => t.dispose());
         elfDisposables.forEach((d) => d.dispose());
+        reindeerCleanups.forEach((fn) => fn());
         treeExtraMats.forEach((m) => m.dispose());
         Object.values(sharedMats).forEach((m) => {
           if (Array.isArray(m)) m.forEach((sub) => sub.dispose());
